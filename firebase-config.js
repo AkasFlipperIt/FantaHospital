@@ -1,14 +1,10 @@
-// Incolla qui la configurazione del tuo progetto Firebase
-// (Console Firebase > Impostazioni progetto > Le tue app > App web > Configurazione SDK).
+// Configurazione del progetto Firebase "fantahospital".
 // Questi valori non sono segreti: identificano il progetto. La sicurezza la fanno le regole in firestore.rules.
-export const firebaseConfig = null;
-/* Esempio:
 export const firebaseConfig = {
-  apiKey: "...",
-  authDomain: "nome-progetto.firebaseapp.com",
-  projectId: "nome-progetto",
-  storageBucket: "nome-progetto.firebasestorage.app",
-  messagingSenderId: "...",
-  appId: "..."
+  apiKey: "AIzaSyD43S7idjEwvggQfAcR4BbJg9nCqqOiEgU",
+  authDomain: "fantahospital.firebaseapp.com",
+  projectId: "fantahospital",
+  storageBucket: "fantahospital.firebasestorage.app",
+  messagingSenderId: "78340242132",
+  appId: "1:78340242132:web:efc00f482b37325a24d941"
 };
-*/
