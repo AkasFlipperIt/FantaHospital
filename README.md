@@ -9,7 +9,7 @@ Per metterla online segui la [guida passo passo](GUIDA-FIREBASE.md).
 ## Come si gioca
 
 1. **Iscrizione** con email e password: si sceglie la categoria del bestiario e si disegna il proprio personaggio. Il primo iscritto crea la lega e diventa **arbitro**.
-2. **Squadra**: 6 personaggi con 200 crediti, al massimo 1 Primario e 2 della stessa categoria, un capitano che fa punti doppi. I cambi valgono dalla settimana in corso e non toccano le settimane passate.
+2. **Squadra**: 6 personaggi con 200 crediti, al massimo 1 Primario e 2 della stessa categoria, un capitano che fa punti doppi. Nessuno può mettere in squadra se stesso. Se l'arbitro apre la **fase d'asta**, ogni personaggio va a una sola squadra, a chi offre di più. I cambi valgono dalla settimana in corso e non toccano le settimane passate.
 3. **Dichiarazione**: chi ha fatto un'azione (o un collega che l'ha vista) la dichiara. Ogni categoria ha azioni sue, più quelle valide per tutti.
 4. **Validazione**: gli altri ricevono subito un avviso con i tasti Valida e Respingi.
    - **2 conferme**: l'azione vale.
@@ -31,7 +31,7 @@ Ogni categoria ha:
   - *tripletta* (10 punti extra con 3 bonus);
   - *rimonta* (una settimana in negativo si dimezza).
 
-Le categorie, le azioni e i loro punti sono in [`voci.js`](voci.js). L'arbitro può aggiungere altre azioni dall'app.
+Le categorie, le azioni e i loro punti sono in [`voci.js`](voci.js). L'arbitro può aggiungere altre azioni dall'app. L'arbitro può anche creare **personaggi super partes** (primario, direttore sanitario, caposala, bed manager, parcheggiatore abusivo...): non sono iscritti, si comprano come gli altri e le loro azioni passano dallo stesso voto. Usare ruoli o soprannomi, non nomi veri.
 
 ## Sicurezza senza server
 

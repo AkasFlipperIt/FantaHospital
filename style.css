@@ -94,3 +94,12 @@ table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px so
 .st.in_attesa{background:var(--blue2)}.st.valida{background:var(--ok2);color:var(--ok)}.st.respinta,.st.scaduta{background:var(--red2);color:var(--red)}
 .me{font-size:14px;opacity:.9}
 .me button{min-height:34px;background:rgba(255,255,255,.16);margin-left:6px}
+
+/* asta */
+.asta .big[data-scade].urg{color:var(--red)}
+nav a.live{position:relative}
+nav a.live::after{content:'';position:absolute;top:6px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.rank button{min-height:34px}
+.linea{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto;max-width:100%}.card{min-width:0}.two>div{min-width:0}

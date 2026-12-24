@@ -6,6 +6,8 @@
 //             'scudo'        il primo malus validato della settimana non conta
 //             'tripletta'    con 3 o più bonus validati nella settimana arrivano 10 punti extra
 //             'rimonta'      se la settimana chiude in negativo, il punteggio si dimezza
+//             'boss'         tutti i bonus valgono doppio (solo il Parcheggiatore abusivo)
+// Le categorie con solo: true sono figure super partes: le crea l'arbitro come personaggi, non ci si iscrive.
 export const CATEGORIE = {
   primario: {
     nome: 'Primario', quota: 45, colore: '#1d3f8f', camice: 1,
@@ -68,7 +70,7 @@ export const CATEGORIE = {
     potere: { tipo: 'primoDoppio', nome: 'Scorciatoia segreta', testo: 'Il primo bonus della settimana vale doppio' },
   },
   coord: {
-    nome: 'Coordinatore/trice', quota: 28, colore: '#243b63', camice: 0,
+    nome: 'Coordinatore/trice (caposala)', quota: 28, colore: '#243b63', camice: 0,
     capacita: { tag: 'turni', nome: 'Tetris dei turni', testo: 'I bonus di organizzazione valgono x1,5' },
     deficit: { tag: 'burocrazia', nome: 'Circolare facile', testo: 'I malus da burocrazia valgono x1,5' },
     potere: { tipo: 'rimonta', nome: 'Diplomazia', testo: 'Se la settimana chiude in negativo, il punteggio si dimezza' },
@@ -79,11 +81,41 @@ export const CATEGORIE = {
     deficit: { tag: 'sparito', nome: 'Perso nei corridoi', testo: 'I malus per sparizioni valgono x1,5' },
     potere: { tipo: 'primoDoppio', nome: 'Fortuna del principiante', testo: 'Il primo bonus della settimana vale doppio' },
   },
+  direzione: {
+    nome: 'Direzione sanitaria', quota: 40, colore: '#5b2a86', camice: 0, solo: true,
+    capacita: { tag: 'approva', nome: 'Timbro facile', testo: 'I bonus per richieste approvate valgono x1,5' },
+    deficit: { tag: 'riunione', nome: 'Riunionite acuta', testo: 'I malus per riunioni inutili valgono x1,5' },
+    potere: { tipo: 'scudo', nome: 'Delibera', testo: 'Il primo malus della settimana non conta' },
+  },
+  bedmanager: {
+    nome: 'Bed manager', quota: 30, colore: '#0f7c8c', camice: 0, solo: true,
+    capacita: { tag: 'letti', nome: 'Tetris dei letti', testo: 'I bonus per letti trovati valgono x1,5' },
+    deficit: { tag: 'telefono', nome: 'Sempre al telefono', testo: 'I malus da telefono valgono x1,5' },
+    potere: { tipo: 'rimonta', nome: 'Piano B', testo: 'Se la settimana chiude in negativo, il punteggio si dimezza' },
+  },
+  primarioext: {
+    nome: 'Primario di altro reparto', quota: 35, colore: '#40507a', camice: 1, solo: true,
+    capacita: { area: 'consulenze', nome: 'Consulente di lusso', testo: 'I bonus di consulenza valgono x1,5' },
+    deficit: { tag: 'invasione', nome: 'Invasione di campo', testo: 'I malus per invasioni di campo valgono x1,5' },
+    potere: { tipo: 'primoDoppio', nome: 'Visita di cortesia', testo: 'Il primo bonus della settimana vale doppio' },
+  },
+  parcheggiatore: {
+    nome: 'Parcheggiatore abusivo', quota: 60, colore: '#c8a000', camice: 0, solo: true,
+    capacita: { area: 'parcheggio', nome: 'Signore del piazzale', testo: 'I bonus del parcheggio valgono x1,5' },
+    deficit: { tag: 'resto', nome: 'Niente resto', testo: 'I malus per il resto mai dato valgono x1,5' },
+    potere: { tipo: 'boss', nome: 'Il vero capo dell\'ospedale', testo: 'Tutti i bonus valgono doppio' },
+  },
 };
+
+// Figure pronte che l'arbitro può creare con un tocco.
+export const FIGURE = [
+  ['Il Primario', 'primario'], ['Il Direttore Sanitario', 'direzione'], ['La Caposala', 'coord'],
+  ['Il Bed Manager', 'bedmanager'], ['Il Primario di Cardiologia', 'primarioext'], ['Il Parcheggiatore Abusivo', 'parcheggiatore'],
+];
 
 export const AREE = {
   sala: 'Sala operatoria', recovery: 'Recovery', consulenze: 'Consulenze', ps: 'Pronto soccorso',
-  reparto: 'Reparto', assistenza: 'Assistenza', trasporti: 'Trasporti',
+  reparto: 'Reparto', assistenza: 'Assistenza', trasporti: 'Trasporti', parcheggio: 'Parcheggio',
 };
 
 // [codice, tipo ('b' bonus | 'm' malus), area, descrizione, punti, tag, categorie ('' = tutti)]
@@ -174,4 +206,33 @@ export const VOCI = [
   ['u2', 'b', 'reparto', 'Porta gli appunti più ordinati del reparto', 4, 'didattica', 'stud'],
   ['u3', 'm', 'reparto', 'Chiede "posso andare?" alle 10 del mattino', 3, '', 'stud'],
   ['u4', 'm', 'reparto', 'Perso nei sotterranei dell\'ospedale', 3, 'sparito', 'stud'],
+  // Direzione sanitaria
+  ['z1', 'b', 'reparto', 'Approva in giornata una richiesta del reparto', 10, 'approva', 'direzione'],
+  ['z2', 'b', 'reparto', 'Si presenta alla riunione con i pasticcini', 5, 'cibo', 'direzione'],
+  ['z3', 'b', 'reparto', 'Sblocca le ferie contese', 12, 'approva', 'direzione'],
+  ['z4', 'm', 'reparto', 'Ispezione a sorpresa il venerdì pomeriggio', 6, 'ispezione', 'direzione'],
+  ['z5', 'm', 'reparto', 'Riunione che poteva essere una email', 5, 'riunione', 'direzione'],
+  // Bed manager
+  ['y1', 'b', 'reparto', 'Trova un letto quando non ce n\'erano', 10, 'letti', 'bedmanager'],
+  ['y2', 'b', 'reparto', 'Sblocca un trasferimento fermo da giorni', 12, 'letti', 'bedmanager'],
+  ['y3', 'b', 'reparto', 'Passa in reparto di persona invece di telefonare', 6, '', 'bedmanager'],
+  ['y4', 'm', 'reparto', 'Chiama per i posti letto durante la pausa pranzo', 4, 'telefono', 'bedmanager'],
+  ['y5', 'm', 'reparto', 'Irraggiungibile: telefono sempre occupato', 6, 'telefono', 'bedmanager'],
+  ['y6', 'm', 'reparto', 'Annuncia "arrivano tre ricoveri" a cinque minuti dal cambio turno', 8, '', 'bedmanager'],
+  // Primario di altro reparto
+  ['x1', 'b', 'consulenze', 'Risponde a una nostra consulenza in giornata', 8, 'consulenza', 'primarioext'],
+  ['x2', 'b', 'reparto', 'Accetta un trasferimento senza discutere', 10, '', 'primarioext'],
+  ['x3', 'b', 'reparto', 'Offre il caffè al nostro reparto', 6, 'caffe', 'primarioext'],
+  ['x4', 'm', 'reparto', 'Ci soffia un letto', 6, 'invasione', 'primarioext'],
+  ['x5', 'm', 'reparto', 'Parcheggia le sue barelle nel nostro corridoio', 4, 'invasione', 'primarioext'],
+  ['x6', 'm', 'consulenze', 'Consulenza "appena possibile" arrivata dopo tre giorni', 6, 'consulenza', 'primarioext'],
+  // Parcheggiatore abusivo
+  ['w1', 'b', 'parcheggio', 'Trova posto al Primario alle 8 del mattino', 15, 'parcheggio', 'parcheggiatore'],
+  ['w2', 'b', 'parcheggio', 'Ti fa entrare in un posto che non esisteva', 12, 'parcheggio', 'parcheggiatore'],
+  ['w3', 'b', 'parcheggio', 'Libera un\'auto incastrata in tre manovre', 10, 'parcheggio', 'parcheggiatore'],
+  ['w4', 'b', 'parcheggio', 'Ti saluta per nome e ti tiene il posto', 8, 'parcheggio', 'parcheggiatore'],
+  ['w5', 'b', 'parcheggio', 'Previsione meteo più precisa dell\'aeronautica', 5, '', 'parcheggiatore'],
+  ['w6', 'm', 'parcheggio', 'Ti chiede 2 euro dopo che hai già pagato', 5, 'resto', 'parcheggiatore'],
+  ['w7', 'm', 'parcheggio', 'Ti ha chiuso dentro: sei uscito alle 21', 10, '', 'parcheggiatore'],
+  ['w8', 'm', 'parcheggio', 'Sparito proprio quando piove', 6, 'sparito', 'parcheggiatore'],
 ];

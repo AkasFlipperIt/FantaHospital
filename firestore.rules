@@ -5,13 +5,15 @@ rules_version = '2';
 // - solo gli iscritti leggano e scrivano;
 // - i punti di una dichiarazione siano quelli della voce del regolamento;
 // - chi dichiara un'azione, e chi ne è protagonista, non possa votarla;
-// - ogni voto conti una volta sola e l'esito segua le soglie decise dall'arbitro.
+// - ogni voto conti una volta sola e l'esito segua le soglie decise dall'arbitro;
+// - nessuno metta se stesso in squadra o faccia offerte su se stesso all'asta.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signed() { return request.auth != null; }
     function pLega() { return /databases/$(database)/documents/config/lega; }
     function pUtente(uid) { return /databases/$(database)/documents/utenti/$(uid); }
+    function pPers(id) { return /databases/$(database)/documents/personaggi/$(id); }
     function pVoce(id) { return /databases/$(database)/documents/voci/$(id); }
     function pDich(id) { return /databases/$(database)/documents/dichiarazioni/$(id); }
     function pVoto(id, uid) { return /databases/$(database)/documents/dichiarazioni/$(id)/voti/$(uid); }
@@ -22,7 +24,8 @@ service cloud.firestore {
     // Crediti iniziali di ogni categoria del bestiario (gli stessi di voci.js).
     function quotaDi(cat) {
       return {'primario': 45, 'chirurgo': 32, 'anestesista': 30, 'medico': 26, 'medicops': 26, 'spec': 12,
-              'infermiere': 22, 'strumentista': 22, 'oss': 16, 'portantino': 14, 'coord': 28, 'stud': 4}[cat];
+              'infermiere': 22, 'strumentista': 22, 'oss': 16, 'portantino': 14, 'coord': 28, 'stud': 4, 'direzione': 40,
+              'bedmanager': 30, 'primarioext': 35, 'parcheggiatore': 60}[cat];
     }
     // Settimana di gioco in corso: 1 nella settimana in cui la lega è nata, poi +1 ogni 7 giorni.
     function settimana() {
@@ -63,6 +66,21 @@ service cloud.firestore {
       allow delete: if arbitro() || (signed() && request.auth.uid == uid);
     }
 
+    // Personaggi non iscritti (caposala, direttore sanitario...), creati dall'arbitro.
+    // Entrano nel listino come gli iscritti, ma non giocano: le loro azioni le dichiarano gli altri.
+    match /personaggi/{id} {
+      allow read: if signed();
+      allow create, update: if arbitro()
+        && request.resource.data.keys().hasOnly(['nome', 'soprannome', 'categoria', 'quota', 'avatar', 'tormentone', 'creato', 'creatoDa'])
+        && testo(request.resource.data.nome, 40) && request.resource.data.nome.size() > 0
+        && testo(request.resource.data.soprannome, 40)
+        && testo(request.resource.data.tormentone, 80)
+        && request.resource.data.avatar is map
+        && quotaDi(request.resource.data.categoria) is int
+        && request.resource.data.quota is int && request.resource.data.quota >= 1;
+      allow delete: if arbitro();
+    }
+
     // Bonus e malus.
     match /voci/{id} {
       allow read: if signed();
@@ -81,8 +99,57 @@ service cloud.firestore {
         && testo(request.resource.data.nome, 40) && request.resource.data.nome.size() > 0
         && testo(request.resource.data.motto, 80)
         && request.resource.data.membri is list && request.resource.data.membri.size() <= 20
-        && request.resource.data.capitano in request.resource.data.membri;
+        && request.resource.data.capitano in request.resource.data.membri
+        && !(request.auth.uid in request.resource.data.membri)
+        && !(request.auth.uid in request.resource.data.storico.get(string(settimana()), {'membri': []}).membri);
       allow delete: if arbitro() || (signed() && request.auth.uid == uid);
+    }
+
+    // Asta: l'arbitro mette all'asta un personaggio, gli iscritti rilanciano fino alla scadenza.
+    match /aste/{id} {
+      allow read: if signed();
+      allow create: if arbitro()
+        && request.resource.data.keys().hasOnly(['personaggio', 'base', 'offerta', 'offerente', 'scade', 'stato', 'vincitore', 'creato'])
+        && request.resource.data.personaggio is string
+        && request.resource.data.base is int && request.resource.data.base >= 1
+        && request.resource.data.offerta == request.resource.data.base
+        && request.resource.data.offerente == '' && request.resource.data.vincitore == ''
+        && request.resource.data.stato == 'aperta'
+        && request.resource.data.scade is timestamp
+        && request.resource.data.scade > request.time
+        && request.resource.data.scade < request.time + duration.value(15, 'm');
+      allow update: if rilancio() || chiusura();
+      allow delete: if arbitro();
+
+      function cambiaSoloA(campi) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campi);
+      }
+      // Un rilancio: più alto del precedente, entro il budget, prima della scadenza, mai su se stessi.
+      // Negli ultimi secondi la scadenza si può allungare di poco, per lasciare il tempo di rispondere.
+      function rilancio() {
+        let dopo = request.resource.data;
+        return iscritto()
+          && resource.data.stato == 'aperta'
+          && request.time < resource.data.scade
+          && cambiaSoloA(['offerta', 'offerente', 'scade'])
+          && dopo.offerente == request.auth.uid
+          && request.auth.uid != resource.data.personaggio
+          && dopo.offerta is int && dopo.offerta > resource.data.offerta
+          && dopo.offerta <= lega().budget
+          && dopo.scade >= resource.data.scade
+          && (dopo.scade == resource.data.scade || dopo.scade <= request.time + duration.value(30, 's'));
+      }
+      // Chiusura: l'arbitro aggiudica o annulla quando vuole; scaduto il tempo, chiunque può aggiudicare.
+      function chiusura() {
+        let dopo = request.resource.data;
+        return resource.data.stato == 'aperta'
+          && cambiaSoloA(['stato', 'vincitore', 'chiuso'])
+          && ((dopo.stato == 'assegnata' && resource.data.offerente != '' && dopo.vincitore == resource.data.offerente
+               && (arbitro() || (iscritto() && request.time > resource.data.scade)))
+            || (dopo.stato == 'annullata' && dopo.vincitore == '' && arbitro())
+            || (dopo.stato == 'deserta' && dopo.vincitore == '' && resource.data.offerente == ''
+               && (arbitro() || (iscritto() && request.time > resource.data.scade))));
+      }
     }
 
     match /dichiarazioni/{id} {
@@ -91,11 +158,9 @@ service cloud.firestore {
       allow create: if iscritto()
         && request.resource.data.keys().hasOnly(['autore', 'giocatore', 'voce', 'punti', 'nota', 'giornata', 'stato', 'si', 'no', 'creato'])
         && request.resource.data.autore == request.auth.uid
-        && exists(pUtente(request.resource.data.giocatore))
         && request.resource.data.punti == get(pVoce(request.resource.data.voce)).data.punti
         && get(pVoce(request.resource.data.voce)).data.attiva == true
-        && (get(pVoce(request.resource.data.voce)).data.cat == ''
-            || get(pVoce(request.resource.data.voce)).data.cat == get(pUtente(request.resource.data.giocatore)).data.categoria)
+        && (catOk(pUtente(request.resource.data.giocatore)) || catOk(pPers(request.resource.data.giocatore)))
         && request.resource.data.giornata == settimana()
         && request.resource.data.stato == 'in_attesa'
         && request.resource.data.si == 0 && request.resource.data.no == 0
@@ -108,6 +173,12 @@ service cloud.firestore {
 
       allow update: if esitoArbitro() || voto() || scadenza();
 
+      // Il protagonista esiste (iscritto o personaggio dell'arbitro) e la voce vale per la sua categoria.
+      function catOk(percorso) {
+        return exists(percorso)
+          && (get(pVoce(request.resource.data.voce)).data.cat == ''
+              || get(pVoce(request.resource.data.voce)).data.cat == get(percorso).data.categoria);
+      }
       function cambiaSolo(campi) {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campi);
       }
