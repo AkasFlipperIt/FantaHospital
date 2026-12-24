@@ -154,7 +154,52 @@ await t('a tempo scaduto non si rilancia', assertFails(updateDoc(doc(C, 'aste/v1
 await t('a tempo scaduto Bruno può già rivendere', assertSucceeds(setDoc(doc(B, 'aste/v2'), vendita('bruno', { daAsta: 'v1' }))));
 await t('un giocatore non annulla un\'asta', assertFails(deleteDoc(doc(B, 'aste/v1'))));
 await t('l\'arbitro annulla un\'assegnazione', assertSucceeds(deleteDoc(doc(A, 'aste/v2'))));
-await t('versione delle regole leggibile', assertSucceeds(getDoc(doc(B, 'regole/4'))));
+await t('versione delle regole leggibile', assertSucceeds(Promise.all([getDoc(doc(B, 'regole/4')), getDoc(doc(B, 'regole/5'))])));
+
+// Proposte dei giocatori: prima un arbitro, poi il voto.
+const prop = (autore, giocatore, extra = {}) => ({ autore, giocatore, voce: '', testo: 'Porta i cornetti', punti: 20, proposti: 20, nota: '', giornata: 1, stato: 'proposta', si: 0, no: 0, creato: serverTimestamp(), ...extra });
+const P = (fs, id) => doc(fs, 'dichiarazioni/' + id);
+const approva = (uid, punti = 8) => ({ stato: 'in_attesa', punti, approvata: serverTimestamp(), valutataDa: uid });
+const scarta = uid => ({ stato: 'scartata', chiuso: serverTimestamp(), valutataDa: uid, motivo: 'Riguarda un paziente' });
+await assertSucceeds(updateDoc(doc(A, 'config/lega'), { arbitri: ['anna'] }));
+await t('Bruno propone', assertSucceeds(setDoc(P(B, 'q1'), prop('bruno', 'carla'))));
+await t('proposta negativa su un avatar', assertSucceeds(setDoc(P(B, 'q2'), prop('bruno', 'dirsan', { punti: -10, proposti: -10 }))));
+for (const [nome, x] of [['a nome di altri', { autore: 'carla' }], ['già al voto', { stato: 'in_attesa' }], ['già valida', { stato: 'valida' }], ['da 51 punti', { punti: 51, proposti: 51 }], ['da 0 punti', { punti: 0, proposti: 0 }], ['con punti decimali', { punti: 1.5, proposti: 1.5 }], ['senza testo', { testo: '' }], ['troppo lunga', { testo: 'x'.repeat(101) }], ['già approvata', { approvata: serverTimestamp() }], ['su chi non esiste', { giocatore: 'nessuno' }], ['di un\'altra settimana', { giornata: 2 }]])
+  await t('proposta ' + nome + ' rifiutata', assertFails(setDoc(P(B, 'px'), prop('bruno', 'carla', x))));
+await t('non si vota prima dell\'arbitro', assertFails(vota(D, 'dario', 'q1', 1)));
+await t('un giocatore non approva', assertFails(updateDoc(P(D, 'q1'), approva('dario'))));
+await t('l\'arbitro non salta il voto', assertFails(updateDoc(P(A, 'q1'), { stato: 'valida', esitoDa: 'arbitro' })));
+await t('approvare con punti fuori scala no', assertFails(updateDoc(P(A, 'q1'), approva('anna', 80))));
+await t('cambiare il testo approvando no', assertFails(updateDoc(P(A, 'q1'), { ...approva('anna'), testo: 'Altro' })));
+await t('firmare per un altro arbitro no', assertFails(updateDoc(P(A, 'q1'), approva('bruno'))));
+await t('l\'arbitro approva a 8 punti', assertSucceeds(updateDoc(P(A, 'q1'), approva('anna'))));
+await t('non si approva due volte', assertFails(updateDoc(P(A, 'q1'), approva('anna', 9))));
+await t('chi ha proposto non vota', assertFails(vota(B, 'bruno', 'q1', 1)));
+await t('il protagonista non vota', assertFails(vota(C, 'carla', 'q1', 1)));
+await t('primo voto sulla proposta', assertSucceeds(vota(A, 'anna', 'q1', 1)));
+await t('secondo voto: valida', assertSucceeds(vota(D, 'dario', 'q1', 1)));
+assert.deepEqual((({ stato, punti, proposti }) => ({ stato, punti, proposti }))((await getDoc(P(A, 'q1'))).data()), { stato: 'valida', punti: 8, proposti: 20 });
+await t('dopo il voto l\'arbitro può ribaltare', assertSucceeds(updateDoc(P(A, 'q1'), { stato: 'respinta', esitoDa: 'arbitro' })));
+await t('l\'arbitro scarta', assertSucceeds(updateDoc(P(A, 'q2'), scarta('anna'))));
+await t('una proposta scartata non diventa valida', assertFails(updateDoc(P(A, 'q2'), { stato: 'valida', esitoDa: 'arbitro' })));
+await assertSucceeds(setDoc(P(A, 'q3'), prop('anna', 'carla')));
+await assertSucceeds(updateDoc(doc(A, 'config/lega'), { arbitri: ['anna', 'dario'] }));
+await t('un arbitro non valuta la propria se ce n\'è un altro', assertFails(updateDoc(P(A, 'q3'), approva('anna'))));
+await t('la valuta l\'altro arbitro', assertSucceeds(updateDoc(P(D, 'q3'), approva('dario'))));
+await assertSucceeds(setDoc(P(B, 'q4'), prop('bruno', 'dario')));
+await t('un arbitro non valuta quella che lo riguarda', assertFails(updateDoc(P(D, 'q4'), scarta('dario'))));
+await assertSucceeds(setDoc(P(A, 'q5'), prop('anna', 'dario')));
+await t('se sono coinvolti tutti gli arbitri, può valutare uno di loro', assertSucceeds(updateDoc(P(A, 'q5'), approva('anna'))));
+await t('chi propone può ritirarla', assertSucceeds(deleteDoc(P(B, 'q4'))));
+await assertSucceeds(updateDoc(doc(A, 'config/lega'), { arbitri: ['anna'] }));
+await assertSucceeds(setDoc(P(A, 'q6'), prop('anna', 'carla')));
+await t('l\'unico arbitro valuta la propria', assertSucceeds(updateDoc(P(A, 'q6'), approva('anna'))));
+await assertSucceeds(setDoc(P(B, 'q7'), prop('bruno', 'carla')));
+await t('una proposta non scade prima del tempo', assertFails(updateDoc(P(C, 'q7'), { stato: 'scaduta' })));
+await env.withSecurityRulesDisabled(async ctx => { for (const id of ['q6', 'q7']) await updateDoc(doc(ctx.firestore(), 'dichiarazioni/' + id), { creato: fra(-50 * 3600e3) }); });
+await t('una proposta mai valutata scade', assertSucceeds(updateDoc(P(C, 'q7'), { stato: 'scaduta' })));
+await t('una proposta scaduta non diventa valida', assertFails(updateDoc(P(A, 'q7'), { stato: 'valida', esitoDa: 'arbitro' })));
+await t('dopo l\'approvazione il tempo riparte', assertFails(updateDoc(P(C, 'q6'), { stato: 'scaduta' })));
 
 console.log(`\n${ok} prove superate`);
 await env.cleanup();

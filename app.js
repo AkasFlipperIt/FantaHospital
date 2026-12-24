@@ -9,8 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc,
   addDoc, writeBatch, runTransaction, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=7';
-import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=7';
+import { firebaseConfig } from './firebase-config.js?v=8';
+import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=8';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +18,7 @@ const fmt = n => (Math.round(n * 10) / 10).toLocaleString('it-IT');
 const sgn = n => (n > 0 ? '+' : '') + fmt(n);
 const ms = ts => (ts?.toMillis ? ts.toMillis() : Date.now());
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
-const STATI = { in_attesa: 'In attesa', valida: 'Valida', respinta: 'Respinta', scaduta: 'Scaduta' };
+const STATI = { proposta: "Dall'arbitro", scartata: 'Scartata', in_attesa: 'In attesa', valida: 'Valida', respinta: 'Respinta', scaduta: 'Scaduta' };
 const RAR = { Comune: '#c7d2e0', Raro: '#7fb0f5', Epico: '#b58cf0', Leggendario: '#f2b632' };
 const PELLE = ['#f6d3b3', '#e0ac7e', '#c68b59', '#7d4f2c'], CAPC = ['#5a3a22', '#1e1b1b', '#e2c068', '#b4502a', '#a7a7a7'];
 
@@ -36,8 +36,8 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParam
 }
 
 /* ---------------- stato ---------------- */
-const S = { user: null, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false };
-const ui = { sett: null, tab: 'classifica', authTab: 'accedi', area: 'all', tipo: 'all', voce: null, giocatore: null, rosa: null, cap: null };
+const S = { user: null, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false, proposteOk: null };
+const ui = { sett: null, tab: 'classifica', authTab: 'accedi', area: 'all', tipo: 'all', voce: null, giocatore: null, rosa: null, cap: null, modo: 'elenco', prop: {}, valuta: {} };
 let stop = [];
 const visti = new Set(JSON.parse(localStorage.getItem('fr_visti') || '[]'));
 const avvio = Date.now();
@@ -48,6 +48,10 @@ const U = id => S.utenti.find(u => u.id === id) || S.pers.find(u => u.id === id)
 const listino = () => [...S.utenti, ...S.pers.filter(p => !p.ritirato)];
 const png = id => S.pers.some(p => p.id === id);
 const V = id => S.voci.find(v => v.id === id);
+// Le proposte dei giocatori hanno il testo dentro la dichiarazione, le altre lo prendono dalla voce.
+const testoDi = d => d.testo || V(d.voce)?.testo || '';
+// Una proposta approvata va al voto da quando l'arbitro l'ha approvata.
+const inizioVoto = d => ms(d.approvata || d.creato);
 const arbitro = () => !!S.lega?.arbitri?.includes(S.user?.uid);
 const SETT = 7 * 24 * 3600e3;
 const settimana = (t = Date.now()) => S.lega ? Math.floor((t - ms(S.lega.inizio)) / SETT) + 1 : 1;
@@ -102,23 +106,38 @@ function traduci(e) {
   return e?.message || 'Errore';
 }
 
-function mostraAvviso(d) {
-  const autore = U(d.autore)?.nome || 'Qualcuno', gioc = U(d.giocatore)?.nome || 'un collega', v = V(d.voce);
+// Un riquadro in alto, e la notifica del browser se la pagina è in secondo piano.
+function mostraAvviso(d, titolo, testo, bottoni, azione, stato) {
   const box = document.createElement('div');
   box.className = 'alert';
-  box.dataset.id = d.id;
-  box.innerHTML = `<h3>Nuova azione da validare</h3><p><b>${esc(autore)}</b> dichiara che <b>${esc(gioc)}</b>: ${esc(v?.testo || '')} (${esc(sgn(d.punti))} punti).</p>
-    <div class="row"><button class="ok" data-v="1">Valida</button><button class="bad" data-v="-1">Respingi</button><button class="ghost" data-v="0">Dopo</button></div>`;
+  box.dataset.id = d.id; box.dataset.stato = stato;
+  box.innerHTML = `<h3>${esc(titolo)}</h3><p>${testo}</p><div class="row">${bottoni}</div>`;
   box.onclick = async e => {
     const b = e.target.closest('[data-v]'); if (!b) return;
     box.remove();
-    if (b.dataset.v !== '0') await vota(d.id, +b.dataset.v);
+    if (b.dataset.v !== '0') await azione(+b.dataset.v);
   };
   $('alerts').append(box);
   setTimeout(() => box.remove(), 120000);
   if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    new Notification('FantaHospital: azione da validare', { body: `${autore}: ${gioc}, ${v?.testo || ''}` });
+    new Notification('FantaHospital: ' + titolo.toLowerCase(), { body: `${U(d.giocatore)?.nome || ''}, ${testoDi(d)}` });
   }
+}
+const vaiAValidare = () => { if (location.hash === '#validare') { render(); scrollTo(0, 0); } else location.hash = 'validare'; };
+const chiCosa = d => `<b>${esc(U(d.giocatore)?.nome || 'un collega')}</b>: ${esc(testoDi(d))}`;
+function avvisaVoto(d) {
+  const autore = `<b>${esc(U(d.autore)?.nome || 'Qualcuno')}</b>`;
+  mostraAvviso(d, 'Nuova azione da validare', `${autore} ${d.testo ? 'propone per' : 'dichiara che'} ${chiCosa(d)} (${esc(sgn(d.punti))} punti).`,
+    '<button class="ok" data-v="1">Valida</button><button class="bad" data-v="-1">Respingi</button><button class="ghost" data-v="0">Dopo</button>', v => vota(d.id, v), 'in_attesa');
+}
+function avvisaArbitro(d) {
+  mostraAvviso(d, 'Nuova proposta da valutare', `<b>${esc(U(d.autore)?.nome || 'Qualcuno')}</b> propone per ${chiCosa(d)} (${esc(sgn(d.punti))} punti).`,
+    '<button data-v="1">Valuta</button><button class="ghost" data-v="0">Dopo</button>', vaiAValidare, 'proposta');
+}
+function avvisaAutore(d) {
+  const si = d.stato === 'in_attesa';
+  mostraAvviso(d, si ? 'La tua proposta va al voto' : 'La tua proposta è stata scartata', `${chiCosa(d)}${si ? ` (${esc(sgn(d.punti))} punti)` : ''}.${d.motivo ? ' ' + esc(d.motivo) : ''}`,
+    '<button class="ghost" data-v="0">Ho capito</button>', () => {}, '');
 }
 
 /* ---------------- ascolto dei dati ---------------- */
@@ -133,18 +152,23 @@ function ascolta() {
   });
   // Se questa lettura è rifiutata, su Firebase ci sono ancora le regole di una versione precedente.
   getDoc(doc(db, 'regole/4')).then(() => { S.regoleVecchie = false; aggiorna(); }, e => { S.regoleVecchie = String(e?.code).includes('permission-denied'); aggiorna(); });
+  getDoc(doc(db, 'regole/5')).then(() => { S.proposteOk = true; aggiorna(); }, e => { S.proposteOk = String(e?.code).includes('permission-denied') ? false : null; aggiorna(); });
   stop = [
     onSnapshot(doc(db, 'config/lega'), s => { S.lega = s.exists() ? s.data() : null; aggiorna(); }, errore),
     lista('utenti', 'utenti'), lista('personaggi', 'pers'), lista('squadre', 'squadre'), lista('voci', 'voci'), lista('dichiarazioni', 'dich'), lista('aste', 'aste'),
   ];
 }
 function nuoveDichiarazioni(snap) {
+  const io = S.user.uid;
+  // Avvisi solo per le novità arrivate mentre l'app è aperta, una volta sola ciascuna.
+  const nuova = (chiave, quando) => { if (visti.has(chiave)) return false; visti.add(chiave); return quando > avvio - 5000; };
   for (const ch of snap.docChanges()) {
     const d = { id: ch.doc.id, ...ch.doc.data() };
-    if (ch.type !== 'added' || d.stato !== 'in_attesa' || visti.has(d.id)) continue;
-    visti.add(d.id);
-    // Avviso solo per le azioni nuove arrivate mentre l'app è aperta, e solo a chi può votarle.
-    if (d.autore !== S.user.uid && d.giocatore !== S.user.uid && ms(d.creato) > avvio - 5000) mostraAvviso(d);
+    if (ch.type === 'removed') continue;
+    // Gli arbitri si leggono da S.lega, che al primo giro può non essere ancora arrivata: lì basta il numero nel menu.
+    if (d.stato === 'proposta' && puoValutare(d) && d.autore !== io && nuova('p' + d.id, ms(d.creato))) avvisaArbitro(d);
+    if (d.stato === 'in_attesa' && d.autore !== io && d.giocatore !== io && nuova(d.id, inizioVoto(d)) && d.valutataDa !== io) avvisaVoto(d);
+    if (d.autore === io && d.valutataDa && d.valutataDa !== io && ['in_attesa', 'scartata'].includes(d.stato) && nuova('r' + d.id, ms(d.approvata || d.chiuso))) avvisaAutore(d);
   }
   localStorage.setItem('fr_visti', JSON.stringify([...visti].slice(-500)));
 }
@@ -159,12 +183,12 @@ async function caricaMieiVoti() {
 function scadenze() {
   if (!S.lega) return;
   const limite = Date.now() - S.lega.scadenzaOre * 3600e3 - 60000;
-  for (const d of S.dich) if (d.stato === 'in_attesa' && ms(d.creato) < limite) updateDoc(doc(db, 'dichiarazioni', d.id), { stato: 'scaduta', esitoDa: 'tempo', chiuso: serverTimestamp() }).catch(() => {});
+  for (const d of S.dich) if (['in_attesa', 'proposta'].includes(d.stato) && inizioVoto(d) < limite) updateDoc(doc(db, 'dichiarazioni', d.id), { stato: 'scaduta', esitoDa: 'tempo', chiuso: serverTimestamp() }).catch(() => {});
 }
 let tAgg;
 function aggiorna() { memo.clear(); clearTimeout(tAgg); tAgg = setTimeout(() => {
     // Toglie gli avvisi delle azioni ormai decise.
-    for (const a of document.querySelectorAll('.alert[data-id]')) if (S.dich.find(d => d.id === a.dataset.id)?.stato !== 'in_attesa') a.remove();
+    for (const a of document.querySelectorAll('.alert[data-id]')) if (a.dataset.stato && S.dich.find(d => d.id === a.dataset.id)?.stato !== a.dataset.stato) a.remove();
     scadenze(); caricaMieiVoti(); render(); }, 60); }
 
 /* ---------------- calcoli ---------------- */
@@ -257,7 +281,7 @@ function puntiSquadra(sq, w) {
 const premiDi = w => ricorda('premi' + w, () => {
   // Premi già assegnati e fissati quando l'arbitro ha cancellato una squadra: non cambiano più.
   if (cfg().premiFissi?.[w]) return cfg().premiFissi[w];
-  if (w >= settimana() || w > cfg().durata || S.dich.some(d => d.giornata === w && d.stato === 'in_attesa')) return null;
+  if (w >= settimana() || w > cfg().durata || S.dich.some(d => d.giornata === w && ['in_attesa', 'proposta'].includes(d.stato))) return null;
   const { premi, partecipazione } = cfg();
   let l = S.squadre.map(s => ({ id: s.id, f: formazione(s.id, w), p: puntiSquadra(s, w) })).filter(x => x.f?.membri.length);
   // Serve almeno un avatar in squadra, a meno che quella settimana non ne avesse nessuno.
@@ -292,6 +316,9 @@ function classifica(w) {
 const classificaCrediti = () => S.utenti.map(u => ({ u, c: crediti(u.id) })).sort((a, b) => b.c - a.c);
 const fmtTempo = s => { s = Math.max(0, s); const g = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return g ? `${g} g ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`; };
 function puntiGiocatori(w) { const m = {}; for (const u of listino()) { let t = 0; if (w) t = puntiSettimana(u.id, w); else for (let i = 1; i <= settimana(); i++) t += puntiSettimana(u.id, i); m[u.id] = Math.round(t * 10) / 10; } return m; }
+// Una proposta la valuta un arbitro che non c'entra. Se sono coinvolti tutti gli arbitri, uno di loro può farlo lo stesso.
+const puoValutare = d => arbitro() && (![d.autore, d.giocatore].includes(S.user.uid) || S.lega.arbitri.every(a => [d.autore, d.giocatore].includes(a)));
+const daValutare = () => S.dich.filter(d => d.stato === 'proposta' && puoValutare(d)).sort((a, b) => ms(a.creato) - ms(b.creato));
 const daValidare = () => S.dich.filter(d => d.stato === 'in_attesa' && d.autore !== S.user.uid && d.giocatore !== S.user.uid).sort((a, b) => ms(b.creato) - ms(a.creato));
 
 function titoli(g) {
@@ -322,9 +349,9 @@ const FRASI = {
   m: ['Momento storico: {n} {x}. {p}, applausi ironici.', '{p} per {n}. Motivazione: {x}. Nessuno è sorpreso.', '{n} incassa {p}. Il gruppo dei medici prende appunti.'],
 };
 function frase(d) {
-  const v = V(d.voce), u = U(d.giocatore); if (!v || !u) return '';
+  const x = testoDi(d), u = U(d.giocatore); if (!x || !u) return '';
   const pool = FRASI[d.punti < 0 ? 'm' : 'b'], t = pool[hash(d.id) % pool.length];
-  const r = t.replace('{n}', nomeU(u)).replace('{x}', v.testo.charAt(0).toLowerCase() + v.testo.slice(1)).replace('{p}', sgn(d.punti) + ' punti');
+  const r = t.replace('{n}', nomeU(u)).replace('{x}', x.charAt(0).toLowerCase() + x.slice(1)).replace('{p}', sgn(d.punti) + ' punti');
   return r.charAt(0).toUpperCase() + r.slice(1);
 }
 
@@ -435,28 +462,45 @@ const VISTE = {
   },
 
   validare() {
-    const L = S.lega, io = S.user.uid, dv = daValidare().filter(d => !S.mieiVoti[d.id]);
+    const L = S.lega, io = S.user.uid, dv = daValidare().filter(d => !S.mieiVoti[d.id]), valutare = daValutare();
     // Le altre azioni in attesa si vedono comunque, con il motivo per cui qui non ci sono i pulsanti.
-    const ferme = S.dich.filter(d => d.stato === 'in_attesa' && !dv.includes(d)).sort((a, b) => ms(b.creato) - ms(a.creato));
-    const motivo = d => d.autore === io ? "L'hai dichiarata tu: non puoi votarla." : d.giocatore === io ? 'Riguarda te: non puoi votarla.' : 'Hai già votato: ' + (S.mieiVoti[d.id] > 0 ? 'Valida' : 'Respingi') + '.';
-    const votanti = d => { const v = S.utenti.filter(u => u.id !== d.autore && u.id !== d.giocatore); return v.length < L.conferme ? `Servono ${L.conferme} voti ma può votare solo ${v.length ? v.map(u => u.nome).join(', ') : 'nessuno'}: deve iscriversi qualche altro collega.` : `Possono votare: ${v.map(u => u.nome).join(', ')}.`; };
-    const riga = (d, azioni) => { const u = U(d.giocatore), v = V(d.voce), mv = S.mieiVoti[d.id]; return `<div class="vote">${u ? avatar(u, 44) : '<span></span>'}<div><div class="row sp"><b>${esc(nomeU(u))}</b><span class="st ${esc(d.stato)}">${STATI[d.stato] || ''}</span></div>
-      <div>${esc(v?.testo || 'Voce rimossa')} <b style="color:${d.punti < 0 ? 'var(--red)' : 'var(--ok)'}">${esc(sgn(d.punti))}</b></div>
-      <div class="small muted">Dichiarata da ${esc(U(d.autore)?.nome)} · ${new Date(ms(d.creato)).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}${d.nota ? ' · ' + esc(d.nota) : ''}</div>
-      <div class="small muted">${d.si} di ${L.conferme} conferme · ${d.no} di ${L.rifiuti} rifiuti</div>${azioni(mv)}</div></div>`; };
-    const chiuse = S.dich.filter(d => d.stato !== 'in_attesa').sort((a, b) => ms(b.creato) - ms(a.creato)).slice(0, 20);
+    const ferme = S.dich.filter(d => (d.stato === 'in_attesa' && !dv.includes(d)) || (d.stato === 'proposta' && !valutare.includes(d) && (d.autore === io || arbitro()))).sort((a, b) => ms(b.creato) - ms(a.creato));
+    const motivo = d => d.stato === 'proposta' ? (!arbitro() ? "L'arbitro la sta valutando. Poi andrà al voto di tutti." : d.autore === io ? "L'hai scritta tu: la valuta un altro arbitro." : 'Riguarda te: la valuta un altro arbitro.') : d.autore === io ? "L'hai dichiarata tu: non puoi votarla." : d.giocatore === io ? 'Riguarda te: non puoi votarla.' : 'Hai già votato: ' + (S.mieiVoti[d.id] > 0 ? 'Valida' : 'Respingi') + '.';
+    const votanti = d => { if (d.stato === 'proposta') return ''; const v = S.utenti.filter(u => u.id !== d.autore && u.id !== d.giocatore); return v.length < L.conferme ? `Servono ${L.conferme} voti ma può votare solo ${v.length ? v.map(u => u.nome).join(', ') : 'nessuno'}: deve iscriversi qualche altro collega.` : `Possono votare: ${v.map(u => u.nome).join(', ')}.`; };
+    const riga = (d, azioni) => { const u = U(d.giocatore), mv = S.mieiVoti[d.id]; return `<div class="vote">${u ? avatar(u, 44) : '<span></span>'}<div><div class="row sp"><b>${esc(nomeU(u))}</b><span class="st ${esc(d.stato)}">${STATI[d.stato] || ''}</span></div>
+      <div>${esc(testoDi(d) || 'Voce rimossa')} <b style="color:${d.punti < 0 ? 'var(--red)' : 'var(--ok)'}">${esc(sgn(d.punti))}</b></div>
+      <div class="small muted">${d.testo ? 'Proposta' : 'Dichiarata'} da ${esc(U(d.autore)?.nome)} · ${new Date(ms(d.creato)).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}${d.nota ? ' · ' + esc(d.nota) : ''}</div>
+      ${d.valutataDa ? `<div class="small muted">${d.stato === 'scartata' ? 'Scartata' : 'Approvata'} da ${esc(U(d.valutataDa)?.nome || 'un arbitro')}${d.proposti !== d.punti ? ` · punti proposti ${esc(sgn(d.proposti))}` : ''}${d.motivo ? ' · ' + esc(d.motivo) : ''}</div>` : ''}
+      ${['proposta', 'scartata'].includes(d.stato) || (d.testo && !d.approvata) ? '' : `<div class="small muted">${d.si} di ${L.conferme} conferme · ${d.no} di ${L.rifiuti} rifiuti</div>`}${azioni(mv)}</div></div>`; };
+    const chiuse = S.dich.filter(d => !['in_attesa', 'proposta'].includes(d.stato) && (d.stato !== 'scartata' || d.autore === io || arbitro())).sort((a, b) => ms(b.creato) - ms(a.creato)).slice(0, 20);
+    const scheda = d => { const x = ui.valuta[d.id] || {}; return `<div class="act" style="align-items:end"><div><label for="vp-${esc(d.id)}">Punti</label><input id="vp-${esc(d.id)}" data-valuta="${esc(d.id)}" data-k="punti" type="number" min="-50" max="50" style="width:96px" value="${esc(x.punti ?? d.punti)}"></div><div style="flex:1;min-width:150px"><label for="vm-${esc(d.id)}">Nota (facoltativa)</label><input id="vm-${esc(d.id)}" data-valuta="${esc(d.id)}" data-k="motivo" maxlength="120" value="${esc(x.motivo || '')}"></div></div>
+      <div class="act"><button class="ok" data-act="approva" data-id="${esc(d.id)}">Approva e manda al voto</button><button class="bad" data-act="scarta" data-id="${esc(d.id)}">Scarta</button></div>`; };
+    // Dopo il voto l'arbitro può aggiungere la proposta all'elenco delle azioni per tutti.
+    const inElenco = d => d.testo && d.stato === 'valida' && !V('pr-' + d.id) ? `<button class="sec" data-act="inElenco" data-id="${esc(d.id)}">Aggiungi all'elenco delle azioni</button>` : '';
+    const ribalta = d => d.testo && !d.approvata ? '' : `<button class="sec" data-act="forza" data-id="${esc(d.id)}" data-v="${d.stato === 'valida' ? 'respinta' : 'valida'}">Arbitro: rendi ${d.stato === 'valida' ? 'respinta' : 'valida'}</button>`;
     return `<h2>Da validare</h2><p class="muted">Un'azione diventa valida con ${L.conferme} conferme e viene respinta con ${L.rifiuti} rifiuti. Dopo ${L.scadenzaOre} ore senza esito scade. Non puoi votare le azioni che hai dichiarato tu o che riguardano te, e ogni voto è definitivo.</p>
+      ${valutare.length ? `<div class="card" style="margin-bottom:16px"><h3>Arbitro: proposte da valutare</h3><p class="small muted">Controlla che rispettino le regole d'oro e correggi i punti se serve (da -50 a +50). Se approvi, tutti ricevono l'avviso e votano.</p>${valutare.map(d => riga(d, () => scheda(d))).join('')}</div>` : ''}
       <div class="two"><div class="card"><h3>Aspettano il tuo voto</h3>${dv.map(d => riga(d, () => `<div class="act"><button class="ok" data-act="vota" data-id="${esc(d.id)}" data-v="1">Valida</button><button class="bad" data-act="vota" data-id="${esc(d.id)}" data-v="-1">Respingi</button></div>`)).join('') || `<p class="muted">${ferme.length ? 'Per ora nessuna azione aspetta il tuo voto. Qui sotto trovi quelle in attesa degli altri.' : 'Niente da validare. Il reparto è stranamente tranquillo (non ditelo ad alta voce).'}</p>`}</div>
       <div class="card"><h3>In attesa dei colleghi</h3>${ferme.map(d => riga(d, () => `<p class="warn small" style="margin:8px 0 0"><b>${esc(motivo(d))}</b> ${esc(votanti(d))}</p>${d.autore === io && d.si + d.no === 0 ? `<div class="act"><button class="sec" data-act="ritira" data-id="${esc(d.id)}">Ritira</button></div>` : ''}`)).join('') || '<p class="muted">Nessuna.</p>'}
-      <h3 style="margin-top:20px">Ultimi esiti</h3>${chiuse.map(d => riga(d, () => arbitro() ? `<div class="act"><button class="sec" data-act="forza" data-id="${esc(d.id)}" data-v="${d.stato === 'valida' ? 'respinta' : 'valida'}">Arbitro: rendi ${d.stato === 'valida' ? 'respinta' : 'valida'}</button></div>` : '')).join('') || '<p class="muted">Ancora nessun esito.</p>'}</div></div>`;
+      <h3 style="margin-top:20px">Ultimi esiti</h3>${chiuse.map(d => riga(d, () => arbitro() ? `<div class="act">${ribalta(d)}${inElenco(d)}</div>` : '')).join('') || '<p class="muted">Ancora nessun esito.</p>'}</div></div>`;
   },
 
   dichiara() {
     const g = ui.giocatore ?? S.user.uid;
     const cg = U(g)?.categoria;
     const voci = S.voci.filter(v => v.attiva !== false && (!v.cat || v.cat === cg || v.cat === g) && (ui.tipo === 'all' || v.tipo === ui.tipo) && (ui.area === 'all' || v.area === ui.area)).sort((a, b) => b.punti - a.punti);
+    const pr = ui.modo === 'proposta' && S.proposteOk, x = ui.prop;
+    const scelta = S.proposteOk ? `<div class="row" style="margin:10px 0;gap:6px">${[['elenco', "Dall'elenco"], ['proposta', 'Proponi la tua']].map(([k, n]) => `<button class="sec" data-act="modo" data-v="${k}" style="min-height:38px;${(k === 'proposta') === !!pr ? 'background:var(--blue);color:#fff' : ''}">${n}</button>`).join('')}</div>` : '';
+    const chi = `<label for="dGioc">Chi l'ha fatta?</label><select id="dGioc">${S.utenti.length ? `<optgroup label="Iscritti">${opzioni(S.utenti.map(u => [u.id, u.id === S.user.uid ? u.nome + ' (io)' : u.nome]), g)}</optgroup>` : ''}${avatarAttivi().length ? `<optgroup label="Avatar">${opzioni(avatarAttivi().sort((a, b) => a.nome.localeCompare(b.nome)).map(u => [u.id, u.nome]), g)}</optgroup>` : ''}</select>`;
+    if (pr) return `<h2>Proponi un'azione</h2><p class="muted">Scrivi un'azione che non è in elenco e il punteggio che le daresti. Un arbitro la valuta e può correggere i punti, poi la votano tutti.</p>
+      <div class="card">${scelta}${chi}
+      <label for="pTesto">Cosa ha combinato?</label><input id="pTesto" data-prop="testo" maxlength="100" value="${esc(x.testo || '')}" placeholder="Es. Ha portato i cornetti per tutto il turno">
+      <div class="av-opts"><div><label for="pSegno">Tipo</label><select id="pSegno" data-prop="segno">${opzioni([['1', 'Bonus (+)'], ['-1', 'Malus (-)']], x.segno || '1')}</select></div><div><label for="pPunti">Punti (da 1 a 50)</label><input id="pPunti" data-prop="punti" type="number" min="1" max="50" value="${esc(x.punti ?? 5)}"></div></div>
+      <label for="pNota">Nota (facoltativa)</label><input id="pNota" data-prop="nota" maxlength="120" value="${esc(x.nota || '')}" placeholder="Es. guardia del 14">
+      <p class="warn small">Mai pazienti, diagnosi o errori clinici, neanche nella nota.</p>
+      <div class="row" style="margin-top:14px"><button data-act="proponi">Invia all'arbitro</button></div></div>`;
     return `<h2>Dichiara un'azione</h2><p class="muted">Tutti gli altri giocatori ricevono un avviso e decidono se convalidarla.</p>
-      <div class="card"><label for="dGioc">Chi l'ha fatta?</label><select id="dGioc">${S.utenti.length ? `<optgroup label="Iscritti">${opzioni(S.utenti.map(u => [u.id, u.id === S.user.uid ? u.nome + ' (io)' : u.nome]), g)}</optgroup>` : ''}${avatarAttivi().length ? `<optgroup label="Avatar">${opzioni(avatarAttivi().sort((a, b) => a.nome.localeCompare(b.nome)).map(u => [u.id, u.nome]), g)}</optgroup>` : ''}</select>
+      <div class="card">${scelta}${chi}
       <p class="small muted" style="margin:8px 0 0">${schedaCat(cat(U(g)))}</p><h3 style="margin-top:18px">Cosa ha combinato?</h3>
       <div class="row" style="margin:10px 0;gap:6px">${[['all', 'Tutti'], ['b', 'Bonus'], ['m', 'Malus']].map(([k, n]) => `<button class="sec" data-act="tipo" data-v="${k}" style="min-height:38px;${ui.tipo === k ? 'background:var(--blue);color:#fff' : ''}">${n}</button>`).join('')}</div>
       <div class="row" style="margin:0 0 10px;gap:6px">${[['all', 'Tutte le aree'], ...Object.entries(AREE)].map(([k, n]) => `<button class="sec" data-act="area" data-v="${k}" style="min-height:38px;${ui.area === k ? 'background:var(--blue);color:#fff' : ''}">${n}</button>`).join('')}</div>
@@ -539,7 +583,7 @@ const VISTE = {
   regole() {
     const L = cfg();
     return `<h2>Regolamento in breve</h2><div class="two rules"><div class="card"><h3>Le regole d'oro</h3><ol><li><b>Mai i pazienti.</b> Nessun bonus o malus su pazienti, diagnosi, terapie o dati sanitari.</li><li><b>Mai gli errori clinici.</b> Si premiano puntualità, organizzazione e spirito di squadra.</li><li><b>Sfottò sì, umiliazione no.</b></li><li><b>Diritto di uscita.</b> Chi non vuole giocare chiede all'arbitro di essere tolto.</li></ol>
-      <h3>Come si fanno punti</h3><ol><li>Chi ha fatto un'azione (o un collega che l'ha vista) la dichiara.</li><li>Tutti gli altri ricevono un avviso.</li><li>Con ${L.conferme} conferme l'azione vale, con ${L.rifiuti} rifiuti è respinta.</li><li>Dopo ${L.scadenzaOre} ore senza esito scade e non vale.</li><li>L'arbitro può ribaltare un esito in caso di contestazione.</li></ol></div>
+      <h3>Come si fanno punti</h3><ol><li>Chi ha fatto un'azione (o un collega che l'ha vista) la dichiara.</li><li>Tutti gli altri ricevono un avviso.</li><li>Con ${L.conferme} conferme l'azione vale, con ${L.rifiuti} rifiuti è respinta.</li><li>Dopo ${L.scadenzaOre} ore senza esito scade e non vale.</li><li>Se l'azione non è in elenco puoi proporla, con un punteggio da -50 a +50. Un arbitro che non è coinvolto la approva, corregge i punti o la scarta. Se è approvata, si vota come le altre.</li><li>L'arbitro può ribaltare un esito in caso di contestazione.</li></ol></div>
       <div class="card"><h3>Squadre</h3><ul><li>${L.nAvatar} avatar e ${L.nIscritti} giocatori iscritti. Nessuno può scegliere se stesso.</li><li>Gli avatar si comprano all'asta della settimana, partendo dal listino. Ognuno sta in una sola squadra.</li><li>Gli iscritti hanno un prezzo fisso che dipende dalla categoria: ${CAT_ISCRITTI.map(k => `${esc(CATEGORIE[k].nome)} ${prezzoCat(k)}`).join(', ')}. Possono stare in più squadre. Chi esce non viene rimborsato.</li><li>Durante l'asta puoi vendere i tuoi avatar: i crediti vanno a te.</li><li>Un personaggio fa punti per te solo da quando entra in squadra. Il capitano vale doppio.</li><li>Ogni voce vale al massimo 2 volte a settimana per lo stesso personaggio.</li></ul>
       <h3>Crediti e vittoria</h3><ul><li>Si parte con ${L.iniziali} crediti. Ogni lunedì ne arrivano altri ${L.creditiSett}, ma solo a chi nella settimana appena finita ha avuto almeno un avatar.</li><li>A fine settimana la graduatoria assegna ${L.premi.join(', ')} crediti ai primi ${L.premi.length} con punti positivi e ${L.partecipazione} agli altri. Serve almeno un avatar in squadra.</li><li>Il campionato dura ${L.durata} settimane. Vince chi alla fine ha più crediti rimasti.</li></ul>
       <h3>Il bestiario</h3>${Object.values(CATEGORIE).map(K => `<p class="small"><b>${esc(K.nome)}</b>${[K.iscritto && `iscritto ${prezzoCat(Object.keys(CATEGORIE).find(k => CATEGORIE[k] === K))} crediti`, K.valore && `avatar da ${K.valore} crediti`].filter(Boolean).map((x, i) => (i ? ', ' : ' (') + x).join('')})<br>${schedaCat(K)}</p>`).join('')}</div></div>`;
@@ -616,7 +660,7 @@ function erroriSquadra() {
   return err;
 }
 const conSquadra = () => S.utenti.filter(u => S.squadre.some(q => q.id === u.id) || mieiAvatar(u.id).length);
-const avvisoRegole = () => S.regoleVecchie && arbitro() ? '<p class="warn">Su Firebase ci sono ancora le regole vecchie: avatar, aste e vendite non funzionano finché non pubblichi quelle nuove (Firestore, scheda Regole). Poi ricarica la pagina.</p>' : '';
+const avvisoRegole = () => S.regoleVecchie && arbitro() ? '<p class="warn">Su Firebase ci sono ancora le regole vecchie: avatar, aste e vendite non funzionano finché non pubblichi quelle nuove (Firestore, scheda Regole). Poi ricarica la pagina.</p>' : arbitro() && S.proposteOk === false ? '<p class="warn">Le proposte dei giocatori sono spente: per attivarle pubblica su Firebase le regole nuove (Firestore, scheda Regole). Poi ricarica la pagina. Il resto del gioco funziona.</p>' : '';
 // Cosa manca nel database rispetto agli avatar e alle azioni pronte.
 const VECCHI_PREZZI = { primario: 45, direzione: 40, coord: 28, bedmanager: 30, primarioext: 35, parcheggiatore: 60 };
 function daCaricare() {
@@ -641,14 +685,14 @@ function render() {
   $('meBox').innerHTML = `${esc(me().nome)} <button data-act="esci">Esci</button>`;
   $('navArb').hidden = !arbitro();
   $('navAsta')?.classList.toggle('live', asteAperte().length > 0);
-  const n = daValidare().filter(d => !S.mieiVoti[d.id]).length;
+  const n = daValidare().filter(d => !S.mieiVoti[d.id]).length + daValutare().length;
   $('badge').hidden = !n; $('badge').textContent = n;
   const h = location.hash.slice(1);
   ui.tab = TABS.includes(h) && (h !== 'arbitro' || arbitro()) ? h : 'classifica';
   for (const a of $('nav').children) a.classList.toggle('on', a.getAttribute('href') === '#' + ui.tab);
   // Non ridisegnare un modulo mentre qualcuno ci sta scrivendo.
   const att = document.activeElement;
-  if (att && $('main').contains(att) && /INPUT|TEXTAREA|SELECT/.test(att.tagName) && ['profilo', 'arbitro', 'squadra', 'dichiara', 'asta'].includes(ui.tab)) return;
+  if (att && $('main').contains(att) && /INPUT|TEXTAREA|SELECT/.test(att.tagName) && ['profilo', 'arbitro', 'squadra', 'dichiara', 'asta', 'validare'].includes(ui.tab)) return;
   $('main').innerHTML = VISTE[ui.tab]();
   aggiornaAnteprima();
 }
@@ -660,6 +704,9 @@ function aggiornaAnteprima() {
 }
 addEventListener('hashchange', () => { ui.rosa = null; ui.sNome = ui.sMotto = undefined; render(); scrollTo(0, 0); });
 document.addEventListener('input', e => {
+  // Quello che si sta scrivendo resta anche se la pagina si ridisegna.
+  if (e.target.dataset.prop) ui.prop[e.target.dataset.prop] = e.target.value;
+  if (e.target.dataset.valuta) (ui.valuta[e.target.dataset.valuta] ||= {})[e.target.dataset.k] = e.target.value;
   if (e.target.id === 'sNome') ui.sNome = e.target.value;
   if (e.target.id === 'sMotto') ui.sMotto = e.target.value; if (e.target.closest('.av-opts') || e.target.id === 'ruolo') aggiornaAnteprima(); });
 document.addEventListener('change', async e => {
@@ -708,6 +755,30 @@ const AZIONI = {
   vota: b => vota(b.dataset.id, +b.dataset.v),
   ritira: async b => { try { await deleteDoc(doc(db, 'dichiarazioni', b.dataset.id)); toast('Dichiarazione ritirata'); } catch (err) { errore(err); } },
   forza: async b => { try { await updateDoc(doc(db, 'dichiarazioni', b.dataset.id), { stato: b.dataset.v, esitoDa: 'arbitro', chiuso: serverTimestamp() }); toast('Esito cambiato'); } catch (err) { errore(err); } },
+  modo: b => { ui.modo = b.dataset.v; render(); },
+  proponi: async () => {
+    const x = ui.prop, testo = (x.testo || '').trim(), n = Number(x.punti ?? 5);
+    if (testo.length < 3) return toast("Descrivi l'azione");
+    if (!Number.isInteger(n) || n < 1 || n > 50) return toast('I punti vanno da 1 a 50, senza decimali');
+    const punti = x.segno === '-1' ? -n : n;
+    try {
+      await addDoc(collection(db, 'dichiarazioni'), { autore: S.user.uid, giocatore: $('dGioc').value, voce: '', testo: testo.slice(0, 100), punti, proposti: punti, nota: (x.nota || '').trim().slice(0, 120), giornata: settimana(), stato: 'proposta', si: 0, no: 0, creato: serverTimestamp() });
+      ui.prop = {}; ui.modo = 'elenco'; toast("Inviata: ora la valuta l'arbitro"); location.hash = 'validare';
+    } catch (err) { errore(err); }
+  },
+  approva: async b => {
+    const d = S.dich.find(x => x.id === b.dataset.id), x = ui.valuta[d.id] || {}, punti = Number(x.punti ?? d.punti), motivo = (x.motivo || '').trim();
+    if (x.punti === '' || !Number.isInteger(punti) || !punti || Math.abs(punti) > 50) return toast('I punti vanno da -50 a +50, senza decimali e diversi da zero');
+    try { await updateDoc(doc(db, 'dichiarazioni', d.id), { stato: 'in_attesa', punti, approvata: serverTimestamp(), valutataDa: S.user.uid, ...(motivo && { motivo }) }); delete ui.valuta[d.id]; toast('Approvata: ora votano tutti'); } catch (err) { errore(err); }
+  },
+  scarta: async b => {
+    const id = b.dataset.id, motivo = (ui.valuta[id]?.motivo || '').trim();
+    try { await updateDoc(doc(db, 'dichiarazioni', id), { stato: 'scartata', chiuso: serverTimestamp(), valutataDa: S.user.uid, ...(motivo && { motivo }) }); delete ui.valuta[id]; toast('Proposta scartata'); } catch (err) { errore(err); }
+  },
+  inElenco: async b => {
+    const d = S.dich.find(x => x.id === b.dataset.id);
+    try { await setDoc(doc(db, 'voci', 'pr-' + d.id), { tipo: d.punti > 0 ? 'b' : 'm', area: 'reparto', testo: d.testo, punti: d.punti, tag: '', cat: '', attiva: true }); toast("Aggiunta all'elenco: ora possono dichiararla tutti"); } catch (err) { errore(err); }
+  },
   tipo: b => { ui.tipo = b.dataset.v; render(); },
   area: b => { ui.area = b.dataset.v; render(); },
   voce: b => { ui.voce = b.dataset.id; render(); },
@@ -887,7 +958,7 @@ document.body.insertAdjacentHTML('beforeend', `<p class="small muted" style="tex
 
 onAuthStateChanged(auth, user => {
   stop.forEach(f => f()); stop = [];
-  Object.assign(S, { user, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false });
+  Object.assign(S, { user, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false, proposteOk: null });
   if (user) {
     ascolta();
     // Aspetta il primo caricamento dei profili prima di decidere se chiedere di completarlo.

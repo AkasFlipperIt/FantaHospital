@@ -91,7 +91,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px so
 .vote .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .ok{background:var(--ok)}
 .st{font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px}
-.st.in_attesa{background:var(--blue2)}.st.valida{background:var(--ok2);color:var(--ok)}.st.respinta,.st.scaduta{background:var(--red2);color:var(--red)}
+.st.in_attesa,.st.proposta{background:var(--blue2)}.st.valida{background:var(--ok2);color:var(--ok)}.st.respinta,.st.scaduta,.st.scartata{background:var(--red2);color:var(--red)}
 .me{font-size:14px;opacity:.9}
 .me button{min-height:34px;background:rgba(255,255,255,.16);margin-left:6px}
 

@@ -12,6 +12,7 @@ Per metterla online segui la [guida passo passo](GUIDA-FIREBASE.md).
 2. **Squadra**: 3 avatar e 3 giocatori iscritti, con un capitano che fa punti doppi. Nessuno può scegliere se stesso. Gli iscritti hanno un prezzo fisso che dipende dalla categoria (dal Primario, 50 crediti, allo Studente, 8) e possono stare in più squadre; gli avatar si comprano all'**asta della settimana**, partendo dal prezzo di listino, e ognuno sta in una sola squadra. Durante l'asta si possono anche vendere.
    **Crediti**: 500 iniziali, 100 ogni settimana a chi ha avuto almeno un avatar, e i premi della graduatoria settimanale (150, 100, 70, e 40 agli altri). Dopo 8 settimane vince chi ha più crediti rimasti. L'arbitro può cambiare tutti questi valori dall'app. I crediti non sono salvati: ogni telefono li ricalcola da aste, formazioni e graduatorie.
 3. **Dichiarazione**: chi ha fatto un'azione (o un collega che l'ha vista) la dichiara. Ogni categoria ha azioni sue, più quelle valide per tutti.
+   Se l'azione non è in elenco si può **proporre**, con un punteggio da -50 a +50. Un arbitro non coinvolto la approva, corregge i punti o la scarta. Se è approvata va al voto come le altre, e l'arbitro può poi aggiungerla all'elenco per tutti.
 4. **Validazione**: gli altri ricevono subito un avviso con i tasti Valida e Respingi.
    - **2 conferme**: l'azione vale.
    - **2 rifiuti**: l'azione è annullata.
@@ -39,6 +40,7 @@ Le categorie, le azioni e i loro punti sono in [`voci.js`](voci.js). L'arbitro p
 Le [regole di Firestore](firestore.rules) fanno da arbitro tecnico. Garantiscono che:
 
 - i punti dichiarati siano quelli del regolamento;
+- una proposta passi da un arbitro prima del voto;
 - ognuno voti una volta sola;
 - nessuno voti le proprie azioni;
 - l'esito segua le soglie decise dall'arbitro;

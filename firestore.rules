@@ -6,6 +6,7 @@ rules_version = '2';
 // - i punti di una dichiarazione siano quelli della voce del regolamento;
 // - chi dichiara un'azione, e chi ne è protagonista, non possa votarla;
 // - ogni voto conti una volta sola e l'esito segua le soglie decise dall'arbitro;
+// - una proposta di un giocatore passi da un arbitro prima di andare al voto;
 // - nessuno metta se stesso in squadra o faccia offerte su se stesso all'asta.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -32,8 +33,10 @@ service cloud.firestore {
       return int((request.time.toMillis() - lega().inizio.toMillis()) / 604800000) + 1;
     }
 
-    // Versione delle regole: l'app prova a leggere regole/4 per sapere se queste sono pubblicate.
+    // Versione delle regole: l'app prova a leggere questi documenti per sapere quali regole sono pubblicate.
+    // 4 = avatar e asta della settimana, 5 = proposte dei giocatori.
     match /regole/4 { allow read: if signed(); }
+    match /regole/5 { allow read: if signed(); }
 
     // Impostazioni della lega. Chi la crea per primo diventa arbitro.
     match /config/lega {
@@ -184,7 +187,9 @@ service cloud.firestore {
     match /dichiarazioni/{id} {
       allow read: if signed();
 
-      allow create: if iscritto()
+      allow create: if dichiarazioneNuova() || propostaNuova();
+
+      function dichiarazioneNuova() { return iscritto()
         && request.resource.data.keys().hasOnly(['autore', 'giocatore', 'voce', 'punti', 'nota', 'giornata', 'stato', 'si', 'no', 'creato'])
         && request.resource.data.autore == request.auth.uid
         && request.resource.data.punti == get(pVoce(request.resource.data.voce)).data.punti
@@ -195,12 +200,29 @@ service cloud.firestore {
         && request.resource.data.si == 0 && request.resource.data.no == 0
         && request.resource.data.creato == request.time
         && testo(request.resource.data.nota, 120);
+      }
+
+      // Un'azione scritta da un giocatore, con il punteggio che propone. Non si vota finché un arbitro non l'approva.
+      function propostaNuova() {
+        let n = request.resource.data;
+        return iscritto()
+          && n.keys().hasOnly(['autore', 'giocatore', 'voce', 'testo', 'punti', 'proposti', 'nota', 'giornata', 'stato', 'si', 'no', 'creato'])
+          && n.autore == request.auth.uid
+          && (exists(pUtente(n.giocatore)) || exists(pPers(n.giocatore)))
+          && n.voce == '' && testo(n.testo, 100) && n.testo.size() >= 3
+          && puntiOk(n.punti) && n.proposti == n.punti
+          && testo(n.nota, 120)
+          && n.giornata == settimana()
+          && n.stato == 'proposta' && n.si == 0 && n.no == 0
+          && n.creato == request.time;
+      }
+      function puntiOk(p) { return p is int && p != 0 && p >= -50 && p <= 50; }
 
       // Chi l'ha dichiarata può ritirarla finché nessuno l'ha decisa.
       allow delete: if signed() && resource.data.autore == request.auth.uid
-        && resource.data.stato == 'in_attesa' && resource.data.si == 0 && resource.data.no == 0;
+        && resource.data.stato in ['in_attesa', 'proposta'] && resource.data.si == 0 && resource.data.no == 0;
 
-      allow update: if esitoArbitro() || voto() || scadenza();
+      allow update: if esitoArbitro() || valutazione() || voto() || scadenza();
 
       // Il protagonista esiste (iscritto o avatar) e la voce vale per tutti, per la sua categoria o solo per lui.
       function catOk(percorso) {
@@ -214,7 +236,25 @@ service cloud.firestore {
       }
       function esitoArbitro() {
         return arbitro() && cambiaSolo(['stato', 'esitoDa', 'chiuso'])
+          // Una proposta mai approvata non può diventare valida saltando il voto.
+          && (resource.data.voce != '' || 'approvata' in resource.data)
           && request.resource.data.stato in ['valida', 'respinta', 'scaduta'];
+      }
+      // L'arbitro approva una proposta, anche cambiando i punti, e la manda al voto; oppure la scarta.
+      function valutazione() {
+        let dopo = request.resource.data;
+        return arbitro() && resource.data.stato == 'proposta' && imparziale()
+          && testo(dopo.get('motivo', ''), 120)
+          && dopo.valutataDa == request.auth.uid
+          && ((dopo.stato == 'in_attesa' && puntiOk(dopo.punti) && dopo.approvata == request.time
+               && cambiaSolo(['stato', 'punti', 'approvata', 'valutataDa', 'motivo']))
+            || (dopo.stato == 'scartata' && dopo.chiuso == request.time
+               && cambiaSolo(['stato', 'chiuso', 'valutataDa', 'motivo'])));
+      }
+      // Non si valutano le proposte scritte da sé o che riguardano se stessi, a meno che non ci sia nessun altro arbitro.
+      function imparziale() {
+        let coinvolti = [resource.data.autore, resource.data.giocatore];
+        return !(request.auth.uid in coinvolti) || coinvolti.hasAll(lega().arbitri);
       }
       // Un voto: si scrive insieme al documento voti/{uid} nella stessa transazione.
       function voto() {
@@ -235,8 +275,9 @@ service cloud.firestore {
       }
       // Chiunque può segnare come scaduta un'azione rimasta senza esito troppo a lungo.
       function scadenza() {
-        return signed() && resource.data.stato == 'in_attesa'
-          && request.time > resource.data.creato + duration.value(lega().scadenzaOre, 'h')
+        // Per una proposta approvata il tempo riparte dall'approvazione.
+        return signed() && resource.data.stato in ['in_attesa', 'proposta']
+          && request.time > resource.data.get('approvata', resource.data.creato) + duration.value(lega().scadenzaOre, 'h')
           && request.resource.data.stato == 'scaduta'
           && cambiaSolo(['stato', 'esitoDa', 'chiuso']);
       }
