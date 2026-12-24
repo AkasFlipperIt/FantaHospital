@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const env = await initializeTestEnvironment({
-  projectId: 'demo-fantareparto',
+  projectId: 'demo-fantahospital',
   firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8080 },
 });
 await env.clearFirestore();

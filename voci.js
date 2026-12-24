@@ -1,4 +1,4 @@
-// Il bestiario del FantaReparto: categorie di personaggi, con capacità, deficit e potere speciale.
+// Il bestiario del FantaHospital: categorie di personaggi, con capacità, deficit e potere speciale.
 // Gli effetti si calcolano in automatico sulle azioni validate di ogni settimana:
 // - capacita: i bonus dell'area o del tag indicato valgono x1,5
 // - deficit:  i malus dell'area o del tag indicato valgono x1,5

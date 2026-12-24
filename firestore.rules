@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Regole di sicurezza del FantaReparto.
+// Regole di sicurezza del FantaHospital.
 // Senza un server, sono queste regole a garantire che:
 // - solo gli iscritti leggano e scrivano;
 // - i punti di una dichiarazione siano quelli della voce del regolamento;

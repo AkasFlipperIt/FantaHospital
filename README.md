@@ -1,6 +1,6 @@
-# FantaReparto
+# FantaHospital
 
-Il fantagioco del reparto: ogni collega entra in gioco come un personaggio del **bestiario** (medici, infermieri, OSS, personale di sala, portantini e altri), con capacità, deficit e un potere speciale. Ognuno crea la sua squadra, si dichiarano le azioni che fanno punti (bonus o malus) e **gli altri giocatori le convalidano o le annullano**. Si gioca a **graduatoria settimanale**, con il totale di stagione accanto.
+Il fantagioco dell'ospedale: ogni collega entra in gioco come un personaggio del **bestiario** (medici, infermieri, OSS, personale di sala, portantini e altri), con capacità, deficit e un potere speciale. Ognuno crea la sua squadra, si dichiarano le azioni che fanno punti (bonus o malus) e **gli altri giocatori le convalidano o le annullano**. Si gioca a **graduatoria settimanale**, con il totale di stagione accanto.
 
 L'app è una pagina web statica (pubblicata gratis con GitHub Pages). Accesso e dati stanno su **Firebase** (piano gratuito Spark), quindi tutti vedono la stessa classifica dal proprio telefono. Non serve nessun server.
 

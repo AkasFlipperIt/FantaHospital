@@ -1,43 +1,49 @@
-# Mettere online il FantaReparto
+# Mettere online il FantaHospital
 
 Tempo: circa 15 minuti. Si fa anche da iPhone, con Safari. Serve un account Google.
-Le voci dei menu di Firebase possono cambiare leggermente con gli aggiornamenti.
+Le voci dei menu di GitHub e Firebase possono cambiare leggermente con gli aggiornamenti.
 
-## 1. Crea il progetto Firebase
+> **Hai già iniziato con la guida del FantaReparto?** Non devi rifare nulla su Firebase: il nome del progetto Firebase non conta per il gioco. Se vuoi, cambialo in **Impostazioni progetto > Generali > Nome progetto** e scrivi `FantaHospital`. L'ID del progetto (quello in minuscolo) non si può cambiare, ed è normale. Fai il passo 1 qui sotto, poi riprendi dal punto in cui eri arrivato. Al passo 4 incolla di nuovo le regole dal nuovo indirizzo.
 
-1. Apri **console.firebase.google.com** in Safari e accedi con il tuo account Google.
+## 1. Rinomina il repository GitHub
+
+1. Apri **github.com/AkasFlipperIt/fantareparto** in Safari. Su iPhone, dal menu **aA** della barra degli indirizzi, tocca **Richiedi sito desktop**.
+2. Tocca **Settings** (in alto, nella barra del repository).
+3. Nel campo **Repository name** scrivi `fantahospital` e tocca **Rename**.
+
+Da qui in avanti il repository è **github.com/AkasFlipperIt/fantahospital**. GitHub reindirizza da solo i vecchi link.
+
+## 2. Crea il progetto Firebase
+
+1. Apri **console.firebase.google.com** e accedi con il tuo account Google.
 2. Tocca **Crea un progetto** (o "Aggiungi progetto").
-3. Nome: `fantareparto`. Accetta i termini e vai avanti.
+3. Nome: `FantaHospital`. Accetta i termini e vai avanti.
 4. **Google Analytics**: disattivalo, non serve. Tocca **Crea progetto** e aspetta.
 
 Il piano gratuito (Spark) non chiede la carta di credito.
 
-## 2. Attiva l'accesso con email e password
+## 3. Attiva l'accesso con email e password
 
 1. Nel menu del progetto (le tre linee in alto a sinistra) apri **Build > Authentication**.
 2. Tocca **Inizia**.
 3. Nella scheda **Metodo di accesso** scegli **Email/password**.
 4. Attiva il primo interruttore (Email/password) e tocca **Salva**.
 
-## 3. Crea il database
+## 4. Crea il database e incolla le regole
 
-1. Dal menu apri **Build > Firestore Database** e tocca **Crea database**.
+1. Dal menu apri **Build > Firestore Database** e tocca **Crea database**. Se l'hai già creato, salta al punto 4 di questo elenco.
 2. Posizione: scegli una località in Europa (per esempio `eur3` o `europe-west`). Non si potrà cambiare dopo.
 3. Scegli **Avvia in modalità produzione** e tocca **Crea**.
+4. In una nuova scheda apri questo indirizzo:
+   **https://raw.githubusercontent.com/AkasFlipperIt/fantahospital/main/firestore.rules**
+5. Tieni premuto sul testo, tocca **Seleziona tutto** e poi **Copia**.
+6. Torna su Firebase, **Firestore Database**, scheda **Regole**. Cancella tutto il testo che c'è, incolla quello copiato e tocca **Pubblica**.
 
-## 4. Incolla le regole di sicurezza
-
-1. Su iPhone apri questo indirizzo in una nuova scheda:
-   **https://raw.githubusercontent.com/AkasFlipperIt/fantareparto/main/firestore.rules**
-2. Tieni premuto sul testo, tocca **Seleziona tutto** e poi **Copia**.
-3. Torna su Firebase, **Firestore Database**, scheda **Regole**.
-4. Cancella tutto il testo che c'è, incolla quello copiato e tocca **Pubblica**.
-
-## 5. Registra l'app web e mandami la configurazione
+## 5. Registra l'app web e manda la configurazione
 
 1. Tocca l'ingranaggio accanto a "Panoramica del progetto" e poi **Impostazioni progetto**.
-2. In fondo, sotto **Le tue app**, tocca l'icona **Web** (`</>`).
-3. Nome dell'app: `fantareparto`. Non serve Firebase Hosting. Tocca **Registra app**.
+2. In fondo, sotto **Le tue app**, tocca l'icona **Web** (`</>`). Se avevi già registrato un'app, non serve crearne un'altra: toccala e cerca **Configurazione SDK**.
+3. Nome dell'app: `FantaHospital`. Non serve Firebase Hosting. Tocca **Registra app**.
 4. Compare un blocco di codice con `const firebaseConfig = { apiKey: ..., authDomain: ..., ... }`.
    Copia quel blocco e incollalo in chat a Claude, che lo inserisce in `firebase-config.js`.
    Questi valori non sono segreti: identificano il progetto, e la sicurezza la fanno le regole del passo 4.
@@ -45,14 +51,16 @@ Il piano gratuito (Spark) non chiede la carta di credito.
 ## 6. Autorizza l'indirizzo del sito
 
 1. Torna in **Authentication**, scheda **Impostazioni**, voce **Domini autorizzati**.
-2. Tocca **Aggiungi dominio** e scrivi `akasflipperit.github.io`, poi **Aggiungi**.
+2. Tocca **Aggiungi dominio**, scrivi `akasflipperit.github.io` e tocca **Aggiungi**. Se l'avevi già aggiunto, va bene così: il dominio non cambia con il nuovo nome.
 
 ## 7. Pubblica il sito con GitHub Pages
 
-1. Apri **github.com/AkasFlipperIt/fantareparto** e vai in **Settings** (su iPhone conviene "Richiedi sito desktop" dal menu "aA" di Safari).
+1. Apri **github.com/AkasFlipperIt/fantahospital**, sempre con "Richiedi sito desktop", e tocca **Settings**.
 2. Nel menu a sinistra apri **Pages**.
 3. In **Build and deployment**, Source: **Deploy from a branch**. Branch: **main**, cartella **/ (root)**. Tocca **Save**.
-4. Dopo un paio di minuti il gioco è su **https://akasflipperit.github.io/fantareparto/**.
+4. Dopo un paio di minuti il gioco è su **https://akasflipperit.github.io/fantahospital/**.
+
+Se avevi già attivato Pages prima di rinominare il repository, non serve rifarlo: il sito si sposta da solo al nuovo indirizzo.
 
 ## 8. Primo accesso
 

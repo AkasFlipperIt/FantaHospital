@@ -1,4 +1,4 @@
-/* FantaReparto: interfaccia statica (GitHub Pages) con accesso e dati su Firebase.
+/* FantaHospital: interfaccia statica (GitHub Pages) con accesso e dati su Firebase.
    Tutto il testo che arriva dal database passa da esc() prima di finire nell'HTML. */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import {
@@ -101,7 +101,7 @@ function mostraAvviso(d) {
   $('alerts').append(box);
   setTimeout(() => box.remove(), 120000);
   if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    new Notification('FantaReparto: azione da validare', { body: `${autore}: ${gioc}, ${v?.testo || ''}` });
+    new Notification('FantaHospital: azione da validare', { body: `${autore}: ${gioc}, ${v?.testo || ''}` });
   }
 }
 
@@ -243,7 +243,7 @@ async function preparaLega(uid) {
   if ((await getDoc(ref)).exists()) return false;
   // Le settimane di gioco partono dal lunedì di questa settimana.
   const lun = new Date(); lun.setHours(0, 0, 0, 0); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7));
-  await setDoc(ref, { nome: 'FantaReparto', inizio: Timestamp.fromDate(lun), budget: 200, rosa: 6, conferme: 2, rifiuti: 2, scadenzaOre: 48, arbitri: [uid] });
+  await setDoc(ref, { nome: 'FantaHospital', inizio: Timestamp.fromDate(lun), budget: 200, rosa: 6, conferme: 2, rifiuti: 2, scadenzaOre: 48, arbitri: [uid] });
   const b = writeBatch(db);
   for (const [codice, tipo, area, testo, punti, tag, c] of VOCI) b.set(doc(db, 'voci', codice), { tipo, area, testo, punti: tipo === 'b' ? punti : -punti, tag, cat: c, attiva: true });
   await b.commit();
@@ -407,7 +407,7 @@ function erroriSquadra() {
 /* ---------------- render e navigazione ---------------- */
 const TABS = ['classifica', 'validare', 'dichiara', 'squadra', 'giocatori', 'sfotto', 'regole', 'profilo', 'arbitro'];
 function render() {
-  $('lega').textContent = S.lega?.nome || 'FantaReparto';
+  $('lega').textContent = S.lega?.nome || 'FantaHospital';
   const dentro = !!(S.user && me() && S.lega);
   $('nav').hidden = !dentro; $('gpill').hidden = !dentro;
   if (!S.user) { $('meBox').innerHTML = ''; $('main').innerHTML = VISTE.auth(); bindForm(); aggiornaAnteprima(); return; }
@@ -463,7 +463,7 @@ async function creaProfilo(uid) {
   if (!p.nome) throw new Error('Il nome è obbligatorio');
   const primo = await preparaLega(uid);
   await setDoc(doc(db, 'utenti', uid), { ...p, categoria, quota: CATEGORIE[categoria].quota, creato: serverTimestamp() });
-  toast(primo ? "Benvenuto! Sei il primo iscritto, quindi sei l'arbitro." : 'Benvenuto nel FantaReparto!');
+  toast(primo ? "Benvenuto! Sei il primo iscritto, quindi sei l'arbitro." : 'Benvenuto nel FantaHospital!');
   S.pronto = true; aggiorna();
 }
 function bindForm() {
@@ -518,7 +518,7 @@ const AZIONI = {
   copiaFeed: async () => { const g = settimana(); const txt = `${S.lega.nome}, settimana ${g}\n\n` + titoli(g).map(([t, id, x]) => `${t}: ${U(id)?.nome}. ${x}`).join('\n') + '\n\n' + classifica(g).map((s, i) => `${i + 1}. ${s.nome}: ${fmt(s.sett)} pt (stagione ${fmt(s.stagione)})`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('Copiato: incollalo nel gruppo'); } catch { toast('Copia non riuscita'); } },
   salvaImp: async () => {
     const n = (id, min) => Math.max(min, parseInt($(id).value, 10) || min);
-    try { await updateDoc(doc(db, 'config/lega'), { nome: $('iNome').value.trim() || 'FantaReparto', conferme: n('iConf', 1), rifiuti: n('iRif', 1), scadenzaOre: n('iScad', 1), budget: n('iBudget', 10), rosa: n('iRosa', 1) }); document.activeElement.blur(); toast('Impostazioni salvate'); } catch (err) { errore(err); }
+    try { await updateDoc(doc(db, 'config/lega'), { nome: $('iNome').value.trim() || 'FantaHospital', conferme: n('iConf', 1), rifiuti: n('iRif', 1), scadenzaOre: n('iScad', 1), budget: n('iBudget', 10), rosa: n('iRosa', 1) }); document.activeElement.blur(); toast('Impostazioni salvate'); } catch (err) { errore(err); }
   },
   nuovaVoce: async () => {
     const testo = $('nvTesto').value.trim(), tipo = $('nvTipo').value, p = Math.max(1, Math.min(50, Math.abs(parseInt($('nvPunti').value, 10) || 5)));
