@@ -9,8 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc,
   addDoc, writeBatch, runTransaction, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js';
-import { VOCI, CATEGORIE, AREE, FIGURE } from './voci.js';
+import { firebaseConfig } from './firebase-config.js?v=3';
+import { VOCI, CATEGORIE, AREE, FIGURE } from './voci.js?v=3';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -338,15 +338,19 @@ const VISTE = {
   },
 
   validare() {
-    const L = S.lega, mie = S.dich.filter(d => d.stato === 'in_attesa' && d.autore === S.user.uid), dv = daValidare();
+    const L = S.lega, io = S.user.uid, dv = daValidare().filter(d => !S.mieiVoti[d.id]);
+    // Le altre azioni in attesa si vedono comunque, con il motivo per cui qui non ci sono i pulsanti.
+    const ferme = S.dich.filter(d => d.stato === 'in_attesa' && !dv.includes(d)).sort((a, b) => ms(b.creato) - ms(a.creato));
+    const motivo = d => d.autore === io ? "L'hai dichiarata tu: non puoi votarla." : d.giocatore === io ? 'Riguarda te: non puoi votarla.' : 'Hai già votato: ' + (S.mieiVoti[d.id] > 0 ? 'Valida' : 'Respingi') + '.';
+    const votanti = d => { const v = S.utenti.filter(u => u.id !== d.autore && u.id !== d.giocatore); return v.length < L.conferme ? `Servono ${L.conferme} voti ma può votare solo ${v.length ? v.map(u => u.nome).join(', ') : 'nessuno'}: deve iscriversi qualche altro collega.` : `Possono votare: ${v.map(u => u.nome).join(', ')}.`; };
     const riga = (d, azioni) => { const u = U(d.giocatore), v = V(d.voce), mv = S.mieiVoti[d.id]; return `<div class="vote">${u ? avatar(u, 44) : '<span></span>'}<div><div class="row sp"><b>${esc(nomeU(u))}</b><span class="st ${esc(d.stato)}">${STATI[d.stato] || ''}</span></div>
       <div>${esc(v?.testo || 'Voce rimossa')} <b style="color:${d.punti < 0 ? 'var(--red)' : 'var(--ok)'}">${esc(sgn(d.punti))}</b></div>
       <div class="small muted">Dichiarata da ${esc(U(d.autore)?.nome)} · ${new Date(ms(d.creato)).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}${d.nota ? ' · ' + esc(d.nota) : ''}</div>
-      <div class="small muted">${d.si} di ${L.conferme} conferme · ${d.no} di ${L.rifiuti} rifiuti${mv ? ' · hai votato ' + (mv > 0 ? 'Valida' : 'Respingi') : ''}</div>${azioni(mv)}</div></div>`; };
+      <div class="small muted">${d.si} di ${L.conferme} conferme · ${d.no} di ${L.rifiuti} rifiuti</div>${azioni(mv)}</div></div>`; };
     const chiuse = S.dich.filter(d => d.stato !== 'in_attesa').sort((a, b) => ms(b.creato) - ms(a.creato)).slice(0, 20);
     return `<h2>Da validare</h2><p class="muted">Un'azione diventa valida con ${L.conferme} conferme e viene respinta con ${L.rifiuti} rifiuti. Dopo ${L.scadenzaOre} ore senza esito scade. Non puoi votare le azioni che hai dichiarato tu o che riguardano te, e ogni voto è definitivo.</p>
-      <div class="two"><div class="card"><h3>Aspettano il tuo voto</h3>${dv.map(d => riga(d, mv => mv ? '' : `<div class="act"><button class="ok" data-act="vota" data-id="${esc(d.id)}" data-v="1">Valida</button><button class="bad" data-act="vota" data-id="${esc(d.id)}" data-v="-1">Respingi</button></div>`)).join('') || '<p class="muted">Niente da validare. Il reparto è stranamente tranquillo (non ditelo ad alta voce).</p>'}</div>
-      <div class="card"><h3>Le tue dichiarazioni in attesa</h3>${mie.map(d => riga(d, () => d.si + d.no === 0 ? `<div class="act"><button class="sec" data-act="ritira" data-id="${esc(d.id)}">Ritira</button></div>` : '')).join('') || '<p class="muted">Nessuna.</p>'}
+      <div class="two"><div class="card"><h3>Aspettano il tuo voto</h3>${dv.map(d => riga(d, () => `<div class="act"><button class="ok" data-act="vota" data-id="${esc(d.id)}" data-v="1">Valida</button><button class="bad" data-act="vota" data-id="${esc(d.id)}" data-v="-1">Respingi</button></div>`)).join('') || `<p class="muted">${ferme.length ? 'Per ora nessuna azione aspetta il tuo voto. Qui sotto trovi quelle in attesa degli altri.' : 'Niente da validare. Il reparto è stranamente tranquillo (non ditelo ad alta voce).'}</p>`}</div>
+      <div class="card"><h3>In attesa dei colleghi</h3>${ferme.map(d => riga(d, () => `<p class="warn small" style="margin:8px 0 0"><b>${esc(motivo(d))}</b> ${esc(votanti(d))}</p>${d.autore === io && d.si + d.no === 0 ? `<div class="act"><button class="sec" data-act="ritira" data-id="${esc(d.id)}">Ritira</button></div>` : ''}`)).join('') || '<p class="muted">Nessuna.</p>'}
       <h3 style="margin-top:20px">Ultimi esiti</h3>${chiuse.map(d => riga(d, () => arbitro() ? `<div class="act"><button class="sec" data-act="forza" data-id="${esc(d.id)}" data-v="${d.stato === 'valida' ? 'respinta' : 'valida'}">Arbitro: rendi ${d.stato === 'valida' ? 'respinta' : 'valida'}</button></div>` : '')).join('') || '<p class="muted">Ancora nessun esito.</p>'}</div></div>`;
   },
 
@@ -502,8 +506,8 @@ function render() {
   $('meBox').innerHTML = `${esc(me().nome)} <button data-act="esci">Esci</button>`;
   $('navArb').hidden = !arbitro();
   const aperta = S.aste.some(a => a.stato === 'aperta');
-  $('navAsta').hidden = !(asta() || arbitro() || aperta);
-  $('navAsta').classList.toggle('live', aperta);
+  if ($('navAsta')) $('navAsta').hidden = !(asta() || arbitro() || aperta);
+  $('navAsta')?.classList.toggle('live', aperta);
   const n = daValidare().filter(d => !S.mieiVoti[d.id]).length;
   $('badge').hidden = !n; $('badge').textContent = n;
   const h = location.hash.slice(1);

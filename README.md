@@ -65,3 +65,7 @@ Mai pazienti, diagnosi o dati sanitari nelle dichiarazioni e nelle note. Mai err
 - Il limite di 2 cambi di rosa al mese non è ancora controllato.
 
 La prima bozza con un server Node è nel ramo `bozza-app`.
+
+## Quando si pubblica un aggiornamento
+
+Alzare il numero `?v=` in `index.html` (app.js, style.css) e nei due import in cima ad `app.js`. Così i telefoni non mescolano file vecchi e nuovi.
