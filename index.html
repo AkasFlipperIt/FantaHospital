@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FantaReparto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <svg class="cross" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#fff"/><path d="M19 9h10v10h10v10H29v10H19V29H9V19h10z" fill="#e5403a"/></svg>
+      <div><h1 id="lega">FantaReparto</h1><small>Il fantagioco del reparto: tutto il bestiario in campo.</small></div>
+    </div>
+    <div class="row"><span class="pill" id="gpill" hidden></span><span class="me" id="meBox"></span></div>
+  </div>
+  <nav id="nav" hidden>
+    <a href="#classifica">Classifica</a>
+    <a href="#validare">Da validare<span class="badge" id="badge" hidden>0</span></a>
+    <a href="#dichiara">Dichiara</a>
+    <a href="#squadra">La mia squadra</a>
+    <a href="#giocatori">Bestiario</a>
+    <a href="#sfotto">Sfottò</a>
+    <a href="#regole">Regolamento</a>
+    <a href="#profilo">Profilo</a>
+    <a href="#arbitro" id="navArb" hidden>Arbitro</a>
+  </nav>
+</header>
+<main id="main"><p class="muted">Caricamento…</p></main>
+<div id="alerts"></div>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

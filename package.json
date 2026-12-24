@@ -1,0 +1,15 @@
+{
+  "name": "fantareparto",
+  "private": true,
+  "type": "module",
+  "description": "FantaReparto: il fantagioco del reparto",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-fantareparto \"node test/regole.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.40.0"
+  }
+}

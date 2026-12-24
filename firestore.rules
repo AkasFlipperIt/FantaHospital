@@ -1,0 +1,157 @@
+rules_version = '2';
+
+// Regole di sicurezza del FantaReparto.
+// Senza un server, sono queste regole a garantire che:
+// - solo gli iscritti leggano e scrivano;
+// - i punti di una dichiarazione siano quelli della voce del regolamento;
+// - chi dichiara un'azione, e chi ne è protagonista, non possa votarla;
+// - ogni voto conti una volta sola e l'esito segua le soglie decise dall'arbitro.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signed() { return request.auth != null; }
+    function pLega() { return /databases/$(database)/documents/config/lega; }
+    function pUtente(uid) { return /databases/$(database)/documents/utenti/$(uid); }
+    function pVoce(id) { return /databases/$(database)/documents/voci/$(id); }
+    function pDich(id) { return /databases/$(database)/documents/dichiarazioni/$(id); }
+    function pVoto(id, uid) { return /databases/$(database)/documents/dichiarazioni/$(id)/voti/$(uid); }
+    function lega() { return get(pLega()).data; }
+    function arbitro() { return signed() && request.auth.uid in lega().arbitri; }
+    function iscritto() { return signed() && exists(pUtente(request.auth.uid)); }
+    function testo(v, max) { return v is string && v.size() <= max; }
+    // Crediti iniziali di ogni categoria del bestiario (gli stessi di voci.js).
+    function quotaDi(cat) {
+      return {'primario': 45, 'chirurgo': 32, 'anestesista': 30, 'medico': 26, 'medicops': 26, 'spec': 12,
+              'infermiere': 22, 'strumentista': 22, 'oss': 16, 'portantino': 14, 'coord': 28, 'stud': 4}[cat];
+    }
+    // Settimana di gioco in corso: 1 nella settimana in cui la lega è nata, poi +1 ogni 7 giorni.
+    function settimana() {
+      return int((request.time.toMillis() - lega().inizio.toMillis()) / 604800000) + 1;
+    }
+
+    // Impostazioni della lega. Chi la crea per primo diventa arbitro.
+    match /config/lega {
+      allow read: if signed();
+      allow create: if signed()
+        && request.resource.data.arbitri == [request.auth.uid]
+        && request.resource.data.inizio is timestamp
+        && request.resource.data.inizio <= request.time;
+      allow update: if arbitro()
+        && request.resource.data.arbitri.size() > 0
+        && request.resource.data.conferme is int && request.resource.data.conferme >= 1
+        && request.resource.data.rifiuti is int && request.resource.data.rifiuti >= 1
+        && request.resource.data.scadenzaOre is int && request.resource.data.scadenzaOre >= 1
+        && request.resource.data.inizio == resource.data.inizio;
+    }
+
+    // Profili dei giocatori. Categoria e crediti li cambia solo l'arbitro.
+    match /utenti/{uid} {
+      allow read: if signed();
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'soprannome', 'categoria', 'quota', 'avatar', 'tormentone', 'creato'])
+        && testo(request.resource.data.nome, 40) && request.resource.data.nome.size() > 0
+        && testo(request.resource.data.soprannome, 40)
+        && testo(request.resource.data.tormentone, 80)
+        && request.resource.data.avatar is map
+        && request.resource.data.quota == quotaDi(request.resource.data.categoria);
+      allow update: if arbitro()
+        || (signed() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'soprannome', 'avatar', 'tormentone'])
+            && testo(request.resource.data.nome, 40) && request.resource.data.nome.size() > 0
+            && testo(request.resource.data.soprannome, 40)
+            && testo(request.resource.data.tormentone, 80));
+      allow delete: if arbitro() || (signed() && request.auth.uid == uid);
+    }
+
+    // Bonus e malus.
+    match /voci/{id} {
+      allow read: if signed();
+      allow write: if arbitro();
+    }
+
+    // Una squadra per giocatore, con l'id del proprietario.
+    // In "storico" c'è la rosa schierata in ogni settimana: si può fissare solo quella in corso,
+    // così i cambi non riscrivono i punteggi delle settimane passate.
+    match /squadre/{uid} {
+      allow read: if signed();
+      allow create, update: if iscritto() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'motto', 'membri', 'capitano', 'aggiornato', 'storico'])
+        && request.resource.data.storico is map
+        && request.resource.data.storico.diff(resource == null ? {} : resource.data.get('storico', {})).affectedKeys().hasOnly([string(settimana())])
+        && testo(request.resource.data.nome, 40) && request.resource.data.nome.size() > 0
+        && testo(request.resource.data.motto, 80)
+        && request.resource.data.membri is list && request.resource.data.membri.size() <= 20
+        && request.resource.data.capitano in request.resource.data.membri;
+      allow delete: if arbitro() || (signed() && request.auth.uid == uid);
+    }
+
+    match /dichiarazioni/{id} {
+      allow read: if signed();
+
+      allow create: if iscritto()
+        && request.resource.data.keys().hasOnly(['autore', 'giocatore', 'voce', 'punti', 'nota', 'giornata', 'stato', 'si', 'no', 'creato'])
+        && request.resource.data.autore == request.auth.uid
+        && exists(pUtente(request.resource.data.giocatore))
+        && request.resource.data.punti == get(pVoce(request.resource.data.voce)).data.punti
+        && get(pVoce(request.resource.data.voce)).data.attiva == true
+        && (get(pVoce(request.resource.data.voce)).data.cat == ''
+            || get(pVoce(request.resource.data.voce)).data.cat == get(pUtente(request.resource.data.giocatore)).data.categoria)
+        && request.resource.data.giornata == settimana()
+        && request.resource.data.stato == 'in_attesa'
+        && request.resource.data.si == 0 && request.resource.data.no == 0
+        && request.resource.data.creato == request.time
+        && testo(request.resource.data.nota, 120);
+
+      // Chi l'ha dichiarata può ritirarla finché nessuno l'ha decisa.
+      allow delete: if signed() && resource.data.autore == request.auth.uid
+        && resource.data.stato == 'in_attesa' && resource.data.si == 0 && resource.data.no == 0;
+
+      allow update: if esitoArbitro() || voto() || scadenza();
+
+      function cambiaSolo(campi) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campi);
+      }
+      function esitoArbitro() {
+        return arbitro() && cambiaSolo(['stato', 'esitoDa', 'chiuso'])
+          && request.resource.data.stato in ['valida', 'respinta', 'scaduta'];
+      }
+      // Un voto: si scrive insieme al documento voti/{uid} nella stessa transazione.
+      function voto() {
+        let prima = resource.data;
+        let dopo = request.resource.data;
+        let L = lega();
+        let percorso = pVoto(id, request.auth.uid);
+        return iscritto()
+          && prima.stato == 'in_attesa'
+          && request.auth.uid != prima.autore && request.auth.uid != prima.giocatore
+          && !exists(percorso) && existsAfter(percorso)
+          && cambiaSolo(['si', 'no', 'stato', 'esitoDa', 'chiuso'])
+          && ((getAfter(percorso).data.voto == 1 && dopo.si == prima.si + 1 && dopo.no == prima.no)
+            || (getAfter(percorso).data.voto == -1 && dopo.no == prima.no + 1 && dopo.si == prima.si))
+          && ((dopo.si >= L.conferme && dopo.stato == 'valida')
+            || (dopo.si < L.conferme && dopo.no >= L.rifiuti && dopo.stato == 'respinta')
+            || (dopo.si < L.conferme && dopo.no < L.rifiuti && dopo.stato == 'in_attesa'));
+      }
+      // Chiunque può segnare come scaduta un'azione rimasta senza esito troppo a lungo.
+      function scadenza() {
+        return signed() && resource.data.stato == 'in_attesa'
+          && request.time > resource.data.creato + duration.value(lega().scadenzaOre, 'h')
+          && request.resource.data.stato == 'scaduta'
+          && cambiaSolo(['stato', 'esitoDa', 'chiuso']);
+      }
+
+      match /voti/{uid} {
+        allow read: if signed();
+        allow create: if iscritto() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['voto', 'creato'])
+          && request.resource.data.voto in [1, -1]
+          && get(pDich(id)).data.stato == 'in_attesa'
+          && uid != get(pDich(id)).data.autore
+          && uid != get(pDich(id)).data.giocatore
+          && ((request.resource.data.voto == 1 && getAfter(pDich(id)).data.si == get(pDich(id)).data.si + 1)
+            || (request.resource.data.voto == -1 && getAfter(pDich(id)).data.no == get(pDich(id)).data.no + 1));
+        // I voti non si cambiano e non si cancellano.
+      }
+    }
+  }
+}
