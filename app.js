@@ -9,8 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc,
   addDoc, writeBatch, runTransaction, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=4';
-import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=4';
+import { firebaseConfig } from './firebase-config.js?v=5';
+import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -204,18 +204,20 @@ const fineAsta = a => a.stato === 'aperta' || !a.chiuso ? ms(a.scade) : Math.min
 const asteAperte = () => S.aste.filter(a => esitoAsta(a) === 'aperta' && png(a.personaggio));
 // Passaggi di proprietà di ogni avatar, in ordine. Vale solo chi compra dal vero proprietario (o dal mercato, se è libero).
 const iscritto = uid => S.utenti.some(u => u.id === uid);
+// Avatar liberati dall'arbitro cancellando una squadra: { id dell'asta: quando }. Chi li aveva riprende i crediti.
+const liberato = astaId => cfg().liberati?.[astaId];
 const passaggi = () => ricorda('passaggi', () => {
   const m = {};
   for (const a of S.aste.filter(a => esitoAsta(a) === 'assegnata' && png(a.personaggio)).sort((a, b) => fineAsta(a) - fineAsta(b))) {
     const l = m[a.personaggio] ||= [], prima = l.at(-1);
-    if ((a.venditore || '') !== (iscritto(prima?.uid) ? prima.uid : '')) continue;
-    if (prima) prima.a = fineAsta(a);
-    l.push({ id: a.id, uid: a.vincitore || a.offerente, venditore: a.venditore || '', prezzo: a.offerta, da: fineAsta(a), a: Infinity });
+    if ((a.venditore || '') !== (iscritto(prima?.uid) && !liberato(prima.id) ? prima.uid : '')) continue;
+    if (prima) prima.a = Math.min(prima.a, fineAsta(a));
+    l.push({ id: a.id, uid: a.vincitore || a.offerente, venditore: a.venditore || '', prezzo: a.offerta, da: fineAsta(a), a: liberato(a.id) || Infinity });
   }
   return m;
 });
 // L'avatar di chi lascia il gioco torna libero.
-const possesso = pid => { const p = passaggi()[pid]?.at(-1); return p && iscritto(p.uid) ? p : undefined; };
+const possesso = pid => { const p = passaggi()[pid]?.at(-1); return p && iscritto(p.uid) && !liberato(p.id) ? p : undefined; };
 const proprietario = pid => possesso(pid)?.uid || '';
 const mieiAvatar = uid => S.pers.filter(p => proprietario(p.id) === uid);
 const inVendita = pid => asteAperte().find(a => a.personaggio === pid);
@@ -248,6 +250,8 @@ function puntiSquadra(sq, w) {
 }
 // Premi di una settimana chiusa: { uid: crediti }. null finché la settimana è in corso o ci sono voti in sospeso.
 const premiDi = w => ricorda('premi' + w, () => {
+  // Premi già assegnati e fissati quando l'arbitro ha cancellato una squadra: non cambiano più.
+  if (cfg().premiFissi?.[w]) return cfg().premiFissi[w];
   if (w >= settimana() || w > cfg().durata || S.dich.some(d => d.giornata === w && d.stato === 'in_attesa')) return null;
   const { premi, partecipazione } = cfg();
   let l = S.squadre.map(s => ({ id: s.id, f: formazione(s.id, w), p: puntiSquadra(s, w) })).filter(x => x.f?.membri.length);
@@ -256,11 +260,18 @@ const premiDi = w => ricorda('premi' + w, () => {
   if (conAvatar.length) l = conAvatar;
   return Object.fromEntries(l.map(x => { const pos = l.filter(y => y.p > x.p).length; return [x.id, x.p > 0 && pos < premi.length ? premi[pos] : partecipazione]; }));
 });
+// I crediti settimanali vanno solo a chi, in quella settimana, ha avuto almeno un avatar.
+// Un avatar liberato dall'arbitro non conta per la settimana in cui è stato tolto, perché è stato rimborsato.
+const haAvutoAvatar = (uid, w) => {
+  const ini = ms(S.lega.inizio) + (w - 1) * SETT, fin = ini + SETT;
+  return Object.values(passaggi()).some(l => l.some(x => x.uid === uid && x.da < fin && x.a > ini && !(liberato(x.id) < fin)));
+};
 const conto = uid => ricorda('conto' + uid, () => {
-  const c = cfg(), sett = c.creditiSett * (Math.min(settimana(), c.durata) - 1);
-  let premi = 0, acquisti = 0, vendite = 0;
+  const c = cfg();
+  let sett = 0, premi = 0, acquisti = 0, vendite = 0;
+  for (let w = 1; w < Math.min(settimana(), c.durata); w++) if (haAvutoAvatar(uid, w)) sett += c.creditiSett;
   for (let w = 1; w < settimana(); w++) premi += premiDi(w)?.[uid] || 0;
-  for (const l of Object.values(passaggi())) for (const p of l) { if (p.uid === uid) acquisti += p.prezzo; if (p.venditore === uid) vendite += p.prezzo; }
+  for (const l of Object.values(passaggi())) for (const p of l) { if (p.uid === uid && !liberato(p.id)) acquisti += p.prezzo; if (p.venditore === uid) vendite += p.prezzo; }
   const iscritti = Object.values(S.squadre.find(s => s.id === uid)?.storico || {}).reduce((t, r) => t + (r.speso || 0), 0);
   return { iniziali: c.iniziali, sett, premi, vendite, acquisti, iscritti, saldo: c.iniziali + sett + premi + vendite - acquisti - iscritti };
 });
@@ -525,7 +536,7 @@ const VISTE = {
     return `<h2>Regolamento in breve</h2><div class="two rules"><div class="card"><h3>Le regole d'oro</h3><ol><li><b>Mai i pazienti.</b> Nessun bonus o malus su pazienti, diagnosi, terapie o dati sanitari.</li><li><b>Mai gli errori clinici.</b> Si premiano puntualità, organizzazione e spirito di squadra.</li><li><b>Sfottò sì, umiliazione no.</b></li><li><b>Diritto di uscita.</b> Chi non vuole giocare chiede all'arbitro di essere tolto.</li></ol>
       <h3>Come si fanno punti</h3><ol><li>Chi ha fatto un'azione (o un collega che l'ha vista) la dichiara.</li><li>Tutti gli altri ricevono un avviso.</li><li>Con ${L.conferme} conferme l'azione vale, con ${L.rifiuti} rifiuti è respinta.</li><li>Dopo ${L.scadenzaOre} ore senza esito scade e non vale.</li><li>L'arbitro può ribaltare un esito in caso di contestazione.</li></ol></div>
       <div class="card"><h3>Squadre</h3><ul><li>${L.nAvatar} avatar e ${L.nIscritti} giocatori iscritti. Nessuno può scegliere se stesso.</li><li>Gli avatar si comprano all'asta della settimana, partendo dal listino. Ognuno sta in una sola squadra.</li><li>Gli iscritti costano ${L.prezzo} crediti ciascuno e possono stare in più squadre. Chi esce non viene rimborsato.</li><li>Durante l'asta puoi vendere i tuoi avatar: i crediti vanno a te.</li><li>Un personaggio fa punti per te solo da quando entra in squadra. Il capitano vale doppio.</li><li>Ogni voce vale al massimo 2 volte a settimana per lo stesso personaggio.</li></ul>
-      <h3>Crediti e vittoria</h3><ul><li>Si parte con ${L.iniziali} crediti e ogni lunedì ne arrivano altri ${L.creditiSett}.</li><li>A fine settimana la graduatoria assegna ${L.premi.join(', ')} crediti ai primi ${L.premi.length} con punti positivi e ${L.partecipazione} agli altri. Serve almeno un avatar in squadra.</li><li>Il campionato dura ${L.durata} settimane. Vince chi alla fine ha più crediti rimasti.</li></ul>
+      <h3>Crediti e vittoria</h3><ul><li>Si parte con ${L.iniziali} crediti. Ogni lunedì ne arrivano altri ${L.creditiSett}, ma solo a chi nella settimana appena finita ha avuto almeno un avatar.</li><li>A fine settimana la graduatoria assegna ${L.premi.join(', ')} crediti ai primi ${L.premi.length} con punti positivi e ${L.partecipazione} agli altri. Serve almeno un avatar in squadra.</li><li>Il campionato dura ${L.durata} settimane. Vince chi alla fine ha più crediti rimasti.</li></ul>
       <h3>Il bestiario</h3>${Object.values(CATEGORIE).map(K => `<p class="small"><b>${esc(K.nome)}</b>${K.valore ? ` (avatar da ${K.valore} crediti)` : ''}<br>${schedaCat(K)}</p>`).join('')}</div></div>`;
   },
 
@@ -555,7 +566,7 @@ const VISTE = {
       <div><label for="iScad">Scadenza (ore)</label><input id="iScad" type="number" min="1" value="${L.scadenzaOre}"></div>
       <div><label for="iDurata">Durata (settimane)</label><input id="iDurata" type="number" min="1" value="${L.durata}"></div>
       <div><label for="iIniz">Crediti iniziali</label><input id="iIniz" type="number" min="0" value="${L.iniziali}"></div>
-      <div><label for="iSett">Crediti ogni settimana</label><input id="iSett" type="number" min="0" value="${L.creditiSett}"></div>
+      <div><label for="iSett">Crediti ogni settimana (a chi ha un avatar)</label><input id="iSett" type="number" min="0" value="${L.creditiSett}"></div>
       <div><label for="iPremi">Premi ai primi</label><input id="iPremi" value="${esc(L.premi.join(', '))}"></div>
       <div><label for="iPart">Premio agli altri</label><input id="iPart" type="number" min="0" value="${L.partecipazione}"></div>
       <div><label for="iPrezzo">Prezzo di un iscritto</label><input id="iPrezzo" type="number" min="0" value="${L.prezzo}"></div>
@@ -564,7 +575,10 @@ const VISTE = {
       <p class="small muted">Se cambi crediti iniziali, settimanali o premi, i saldi di tutti si ricalcolano dall'inizio del campionato.</p>
       <div class="row" style="margin-top:14px"><button data-act="salvaImp">Salva</button><a href="#asta">Vai all'asta</a></div>
       <p class="small muted" style="margin-top:20px">La settimana di gioco cambia da sola ogni lunedì. Siamo alla settimana ${settimana()}.</p></div></div>
-      <div><div class="card"><h3>Crea un avatar</h3><p class="small muted">Una figura dell'ospedale che non gioca. Tutti la osservano, dichiarano le sue azioni e le votano. Usa un ruolo o un soprannome, mai il nome vero. Le azioni arrivano dalla categoria, e qui sotto puoi aggiungerne altre solo per lei.</p>
+      <div><div class="card"><h3>Squadre</h3><p class="small muted">Se cancelli una squadra, il giocatore riprende i crediti spesi per i personaggi che ha adesso e i suoi avatar tornano liberi. L'iscrizione e i premi già vinti restano.</p>
+      ${conSquadra().map(u => { const q = S.squadre.find(x => x.id === u.id); return `<div class="linea"><div><b>${esc(q?.nome || 'Squadra senza nome')}</b><div class="small muted">di ${esc(u.nome)} · ${mieiAvatar(u.id).length} avatar</div></div><button class="ghost" data-act="cancellaSquadra" data-id="${esc(u.id)}">Cancella</button></div>`; }).join('') || '<p class="muted">Nessuna squadra.</p>'}
+      ${S.squadre.length || S.aste.length ? `<h3 style="margin-top:20px">Azzera tutto</h3><p class="small muted">Cancella tutte le squadre, le aste e i premi. Tutti ripartono con gli stessi crediti. Restano iscritti, avatar, azioni e impostazioni.</p><button class="bad" data-act="resetSquadre">Azzera tutte le squadre</button>` : ''}</div>
+      <div class="card" style="margin-top:16px"><h3>Crea un avatar</h3><p class="small muted">Una figura dell'ospedale che non gioca. Tutti la osservano, dichiarano le sue azioni e le votano. Usa un ruolo o un soprannome, mai il nome vero. Le azioni arrivano dalla categoria, e qui sotto puoi aggiungerne altre solo per lei.</p>
       <label for="nome">Nome</label><input id="nome" maxlength="40" placeholder="Es. Il Direttore Sanitario (un ruolo, non un nome vero)">
       <label for="sopr">Soprannome</label><input id="sopr" maxlength="40" placeholder="Es. L'Ispettore">
       <label for="ruolo">Categoria</label><select id="ruolo">${opzioni(Object.entries(CATEGORIE).map(([k, c]) => [k, c.nome]), 'direzione')}</select>
@@ -595,6 +609,7 @@ function erroriSquadra() {
   if (!ui.rosa.includes(ui.cap) && !mieiAvatar(S.user.uid).some(a => a.id === ui.cap)) err.push('Scegli il capitano con la stella.');
   return err;
 }
+const conSquadra = () => S.utenti.filter(u => S.squadre.some(q => q.id === u.id) || mieiAvatar(u.id).length);
 const avvisoRegole = () => S.regoleVecchie && arbitro() ? '<p class="warn">Su Firebase ci sono ancora le regole vecchie: avatar, aste e vendite non funzionano finché non pubblichi quelle nuove (Firestore, scheda Regole). Poi ricarica la pagina.</p>' : '';
 // Cosa manca nel database rispetto agli avatar e alle azioni pronte.
 const VECCHI_PREZZI = { primario: 45, direzione: 40, coord: 28, bedmanager: 30, primarioext: 35, parcheggiatore: 60 };
@@ -745,6 +760,36 @@ const AZIONI = {
     try {
       await addDoc(collection(db, 'personaggi'), { ...p, categoria, quota: q > 0 ? q : valoreDi(categoria), creatoDa: S.user.uid, creato: serverTimestamp() });
       document.activeElement.blur(); toast(`${p.nome} è entrato nel listino`); $('nome').value = $('sopr').value = $('torm').value = $('pQuota').value = '';
+    } catch (err) { errore(err); }
+  },
+  cancellaSquadra: async b => {
+    memo.clear();
+    const id = b.dataset.id, u = U(id), q = S.squadre.find(x => x.id === id), av = mieiAvatar(id);
+    if (!confirm(`Cancellare la squadra${q ? ` "${q.nome}"` : ''} di ${u?.nome}? ${av.length ? `Tornano liberi: ${av.map(a => a.nome).join(', ')}. ` : ''}Non si può annullare.`)) return;
+    try {
+      // I premi delle settimane chiuse si fissano prima, così la cancellazione non cambia i crediti degli altri.
+      const premiFissi = { ...cfg().premiFissi }, liberati = { ...cfg().liberati };
+      for (let w = 1; w < settimana(); w++) { const p = premiDi(w); if (p) premiFissi[w] = p; }
+      for (const a of av) liberati[possesso(a.id).id] = Date.now();
+      const bt = writeBatch(db);
+      bt.update(doc(db, 'config/lega'), { premiFissi, liberati });
+      bt.delete(doc(db, 'squadre', id));
+      for (const a of av) if (inVendita(a.id)) bt.delete(doc(db, 'aste', inVendita(a.id).id));
+      await bt.commit(); toast('Squadra cancellata');
+    } catch (err) { errore(err); }
+  },
+  resetSquadre: async () => {
+    const r = prompt(`Stai per cancellare ${S.squadre.length} squadre, tutte le aste e tutti i premi. Non si può annullare. Per confermare scrivi AZZERA`);
+    if (r === null) return;
+    if (r.trim().toUpperCase() !== 'AZZERA') return toast('Non ho cancellato niente: la parola non corrisponde');
+    try {
+      const via = [...S.squadre.map(x => doc(db, 'squadre', x.id)), ...S.aste.map(x => doc(db, 'aste', x.id))];
+      const bt = writeBatch(db);
+      bt.update(doc(db, 'config/lega'), { astaFine: null, premiFissi: {}, liberati: {} });
+      for (const d of via.slice(0, 400)) bt.delete(d);
+      await bt.commit();
+      for (let i = 400; i < via.length; i += 400) { const c = writeBatch(db); for (const d of via.slice(i, i + 400)) c.delete(d); await c.commit(); }
+      toast('Tutte le squadre sono state azzerate');
     } catch (err) { errore(err); }
   },
   ritiraAvatar: async b => { try { await updateDoc(doc(db, 'personaggi', b.dataset.id), { ritirato: b.dataset.v === '1' }); toast(b.dataset.v === '1' ? 'Avatar ritirato' : 'Avatar di nuovo in gioco'); } catch (err) { errore(err); } },

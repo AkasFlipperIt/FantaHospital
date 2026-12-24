@@ -10,7 +10,7 @@ Per metterla online segui la [guida passo passo](GUIDA-FIREBASE.md).
 
 1. **Iscrizione** con email e password: si sceglie la categoria del bestiario e si disegna il proprio personaggio. Il primo iscritto crea la lega e diventa **arbitro**.
 2. **Squadra**: 3 avatar e 3 giocatori iscritti, con un capitano che fa punti doppi. Nessuno può scegliere se stesso. Gli iscritti costano tutti uguale (20 crediti) e possono stare in più squadre; gli avatar si comprano all'**asta della settimana**, partendo dal prezzo di listino, e ognuno sta in una sola squadra. Durante l'asta si possono anche vendere.
-   **Crediti**: 500 iniziali, 100 ogni settimana e i premi della graduatoria settimanale (150, 100, 70, e 40 agli altri). Dopo 8 settimane vince chi ha più crediti rimasti. L'arbitro può cambiare tutti questi valori dall'app. I crediti non sono salvati: ogni telefono li ricalcola da aste, formazioni e graduatorie.
+   **Crediti**: 500 iniziali, 100 ogni settimana a chi ha avuto almeno un avatar, e i premi della graduatoria settimanale (150, 100, 70, e 40 agli altri). Dopo 8 settimane vince chi ha più crediti rimasti. L'arbitro può cambiare tutti questi valori dall'app. I crediti non sono salvati: ogni telefono li ricalcola da aste, formazioni e graduatorie.
 3. **Dichiarazione**: chi ha fatto un'azione (o un collega che l'ha vista) la dichiara. Ogni categoria ha azioni sue, più quelle valide per tutti.
 4. **Validazione**: gli altri ricevono subito un avviso con i tasti Valida e Respingi.
    - **2 conferme**: l'azione vale.
