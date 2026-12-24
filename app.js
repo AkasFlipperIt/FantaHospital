@@ -9,8 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc,
   addDoc, writeBatch, runTransaction, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=3';
-import { VOCI, CATEGORIE, AREE, FIGURE } from './voci.js?v=3';
+import { firebaseConfig } from './firebase-config.js?v=4';
+import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=4';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,8 +44,8 @@ const avvio = Date.now();
 
 const me = () => S.utenti.find(u => u.id === S.user?.uid);
 const U = id => S.utenti.find(u => u.id === id) || S.pers.find(u => u.id === id);
-// Il listino: iscritti più i personaggi creati dall'arbitro.
-const listino = () => [...S.utenti, ...S.pers];
+// Tutti i protagonisti: iscritti più avatar in gioco.
+const listino = () => [...S.utenti, ...S.pers.filter(p => !p.ritirato)];
 const png = id => S.pers.some(p => p.id === id);
 const V = id => S.voci.find(v => v.id === id);
 const arbitro = () => !!S.lega?.arbitri?.includes(S.user?.uid);
@@ -70,7 +70,20 @@ function avatar(u, size = 56) {
   if (acc === 2) x = `<g fill="none" stroke="#1e2430" stroke-width="1.8"><circle cx="27" cy="29" r="4"/><circle cx="37" cy="29" r="4"/><path d="M31 29h2"/></g>`;
   if (acc === 3) x = `<path d="M23 32h18v5c0 4-4 7-9 7s-9-3-9-7z" fill="#cfe3f5" stroke="#9bb7d9"/>`;
   if (acc === 4) x = `<rect x="43" y="49" width="9" height="10" rx="2" fill="#fff" stroke="#38414f"/><path d="M52 52c3 0 3 4 0 4" fill="none" stroke="#38414f"/>`;
-  const face = acc === 3 ? '' : `<path d="M28 36c2 2 6 2 8 0" stroke="#5b3a2a" stroke-width="1.6" fill="none"/>`;
+  if (acc === 6) x = `<rect x="43" y="25" width="6" height="12" rx="1.5" fill="#1e2430"/><path d="M46 37c1 5-2 9-5 11" stroke="${sk}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  if (acc === 7) x = `<rect x="38" y="46" width="13" height="16" rx="1.5" fill="#c98d4b"/><rect x="40" y="49" width="9" height="11" fill="#fff"/><path d="M41.5 52h6M41.5 55h6" stroke="#8fa1b5"/><rect x="42" y="45" width="5" height="3" fill="#5a6a7a"/>`;
+  if (acc === 9) x = `<path d="M19 22c0-8 6-11 13-11s13 3 13 11z" fill="${c}"/><path d="M17 22h24c5 0 9 1 10 3H17z" fill="#1e2430"/><path d="M27 45l6 7" stroke="#e5403a" stroke-width="1.6"/><circle cx="34" cy="54" r="3" fill="#dfe6ee" stroke="#38414f"/>`;
+  if (acc === 10) x = `<path d="M50 14L46 46" stroke="#a56a34" stroke-width="2.6"/><path d="M41 45h10l2 15H38z" fill="#e8c04a"/><path d="M42 50v9M46 50v9M50 50v9" stroke="#b08a20"/><path d="M19 23c4-5 22-5 26 0l-1-5c-5-5-19-5-24 0z" fill="#e5403a"/>`;
+  if (acc === 11) x = `<path d="M22 50h20v14H22z" fill="#2b2b2b"/><path d="M44 46h10v6c0 3-2 5-5 5s-5-2-5-5z" fill="#fff" stroke="#38414f"/><path d="M54 48c4 0 4 5 0 5M47 43c-1-2 1-2 0-4M51 43c-1-2 1-2 0-4" fill="none" stroke="#8a94a3"/>`;
+  if (acc === 12) x = `<path d="M18 21c2-9 8-11 14-11s12 2 14 11z" fill="#26344d"/><path d="M18 21h28v3H18z" fill="#111827"/><circle cx="32" cy="16" r="2.6" fill="#f2b632"/><path d="M40 50l5 1.500v4c0 3-3 5-5 6-2-1-5-3-5-6v-4z" fill="#f2b632"/>`;
+  if (acc === 13) x = `<path d="M30 45h4l1 4-1 12-2 3-2-3-1-12z" fill="#e5403a"/><path d="M26 45l4 4M38 45l-4 4" stroke="#fff" stroke-width="2.500"/>`;
+  if (acc === 14) x = `<path d="M21 26h22v5c0 3-9 3-10 0h-2c-1 3-10 3-10 0z" fill="#111827"/><path d="M23 28l5 0M35 28l5 0" stroke="#5f7aa8"/>`;
+  if (acc === 15) x = `<path d="M40 46l13-6v14l-13-4z" fill="#fff" stroke="#38414f"/><rect x="37" y="45" width="4" height="6" fill="#e5403a"/><path d="M55 43l3-2M55 47h4M55 51l3 2" stroke="#f2b632" stroke-width="1.600"/>`;
+  if (acc === 16) x = `<path d="M24 34c2-3 6-2 8 0 2-2 6-3 8 0-2 3-6 2-8 1-2 1-6 2-8-1z" fill="${hc}"/><rect x="28" y="50" width="9" height="11" rx="1" fill="#e8dcc0"/><path d="M30 53h5M30 56h5" stroke="#a08c5a"/>`;
+  if (acc === 17) x = `<path d="M18 23c0-9 6-12 14-12s14 3 14 12z" fill="#f2b632"/><path d="M16 23h32v2.500H16zM30 11h4v12h-4z" fill="#d99a10"/><path d="M45 62l6-13" stroke="#8a94a3" stroke-width="3"/><path d="M48 49c0-5 6-6 7-3l-3 1 1 3 3-1c0 3-5 5-8 0z" fill="#8a94a3"/>`;
+  if (acc === 18) x = `<path d="M22 21h20v-4c4-1 4-8-2-8-2-5-14-5-16 0-6 0-6 7-2 8z" fill="#fff" stroke="#c9d3e0"/><path d="M44 63V48" stroke="#8a94a3" stroke-width="2"/><ellipse cx="44" cy="46" rx="3.500" ry="4.500" fill="#b8c2ce"/>`;
+  if (acc === 19) x = `<path d="M20 28c0-18 24-18 24 0" fill="none" stroke="#1e2430" stroke-width="2.400"/><rect x="17.500" y="26" width="5" height="8" rx="2" fill="#1e2430"/><rect x="41.500" y="26" width="5" height="8" rx="2" fill="#1e2430"/><path d="M20 34c0 5 4 6 8 5" fill="none" stroke="#1e2430" stroke-width="1.600"/>`;
+  const face = [3, 16].includes(acc) ? '' : `<path d="M28 36c2 2 6 2 8 0" stroke="#5b3a2a" stroke-width="1.6" fill="none"/>`;
   return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="flex:none"><circle cx="32" cy="32" r="32" fill="${RAR[a.rar] || RAR.Comune}"/><clipPath id="c${size}"><circle cx="32" cy="32" r="32"/></clipPath><g clip-path="url(#c${size})">${body}<rect x="28" y="38" width="8" height="8" fill="${sk}"/><ellipse cx="32" cy="28" rx="11" ry="12" fill="${sk}"/>${hair}<circle cx="28" cy="29" r="1.4" fill="#1e2430"/><circle cx="36" cy="29" r="1.4" fill="#1e2430"/>${face}${x}</g></svg>`;
 }
 
@@ -116,8 +129,10 @@ function ascolta() {
     aggiorna();
   }, e => {
     // Personaggi e aste esistono solo con le regole nuove: finché non sono pubblicate, il resto del gioco funziona.
-    if (['pers', 'aste'].includes(chiave)) { S.regoleVecchie = true; aggiorna(); } else errore(e);
+    if (!['pers', 'aste'].includes(chiave)) errore(e);
   });
+  // Se questa lettura è rifiutata, su Firebase ci sono ancora le regole di una versione precedente.
+  getDoc(doc(db, 'regole/4')).then(() => { S.regoleVecchie = false; aggiorna(); }, e => { S.regoleVecchie = String(e?.code).includes('permission-denied'); aggiorna(); });
   stop = [
     onSnapshot(doc(db, 'config/lega'), s => { S.lega = s.exists() ? s.data() : null; aggiorna(); }, errore),
     lista('utenti', 'utenti'), lista('personaggi', 'pers'), lista('squadre', 'squadre'), lista('voci', 'voci'), lista('dichiarazioni', 'dich'), lista('aste', 'aste'),
@@ -147,27 +162,18 @@ function scadenze() {
   for (const d of S.dich) if (d.stato === 'in_attesa' && ms(d.creato) < limite) updateDoc(doc(db, 'dichiarazioni', d.id), { stato: 'scaduta', esitoDa: 'tempo', chiuso: serverTimestamp() }).catch(() => {});
 }
 let tAgg;
-function aggiorna() { clearTimeout(tAgg); tAgg = setTimeout(() => {
+function aggiorna() { memo.clear(); clearTimeout(tAgg); tAgg = setTimeout(() => {
     // Toglie gli avvisi delle azioni ormai decise.
     for (const a of document.querySelectorAll('.alert[data-id]')) if (S.dich.find(d => d.id === a.dataset.id)?.stato !== 'in_attesa') a.remove();
     scadenze(); caricaMieiVoti(); render(); }, 60); }
 
 /* ---------------- calcoli ---------------- */
 const valide = () => S.dich.filter(d => d.stato === 'valida');
-/* asta */
-const asta = () => !!S.lega?.asta;
-const vinte = uid => S.aste.filter(a => a.stato === 'assegnata' && a.vincitore === uid);
-const spesoAsta = uid => vinte(uid).reduce((t, a) => t + a.offerta, 0);
-const assegnato = pid => S.aste.find(a => a.stato === 'assegnata' && a.personaggio === pid);
-// Prezzo di un personaggio nella mia squadra: in fase d'asta quello pagato, altrimenti la quota del listino.
-const prezzo = id => asta() ? (assegnato(id)?.offerta ?? 0) : (U(id)?.quota ?? 0);
-// Offerta massima: i crediti rimasti, tenendo almeno 1 credito per ogni posto ancora libero in rosa.
-const offertaMax = uid => S.lega.budget - spesoAsta(uid) - Math.max(0, S.lega.rosa - vinte(uid).length - 1);
 const corrisponde = (eff, v) => eff && v && ((eff.area && eff.area === v.area) || (eff.tag && eff.tag === v.tag));
 // Punti di un giocatore in una settimana, con capacità, deficit e potere della sua categoria.
-function puntiSettimana(uid, w) {
+function puntiSettimana(uid, w, ok = () => true) {
   const u = U(uid), K = cat(u);
-  const ev = valide().filter(d => d.giocatore === uid && d.giornata === w).sort((a, b) => ms(a.creato) - ms(b.creato));
+  const ev = valide().filter(d => d.giocatore === uid && d.giornata === w && ok(d)).sort((a, b) => ms(a.creato) - ms(b.creato));
   let tot = 0, bonus = 0, primoB = true, primoM = true;
   for (const d of ev) {
     const v = V(d.voce); let p = d.punti;
@@ -181,23 +187,94 @@ function puntiSettimana(uid, w) {
   if (K.potere.tipo === 'rimonta' && tot < 0) tot /= 2;
   return Math.round(tot * 10) / 10;
 }
-// Rosa schierata da una squadra in una settimana: l'ultima fissata fino a quella settimana.
-function rosaDi(owner, w) {
+/* ---------------- economia ----------------
+   I crediti non sono salvati da nessuna parte: ogni telefono li ricalcola dagli stessi dati
+   (aste chiuse, formazioni, graduatorie), quindi tutti vedono lo stesso saldo. */
+const cfg = () => ({ iniziali: 500, creditiSett: 100, premi: [150, 100, 70], partecipazione: 40, prezzo: 20, nIscritti: 3, nAvatar: 3, durata: 8, astaFine: null, ...S.lega });
+const valoreDi = c => CATEGORIE[c]?.valore ?? Math.max(60, (CATEGORIE[c]?.quota || 20) * 4);
+const avatarAttivi = () => S.pers.filter(p => !p.ritirato);
+const finita = () => settimana() > cfg().durata;
+const astaAperta = () => !!cfg().astaFine && ms(cfg().astaFine) > Date.now();
+let memo = new Map();
+const ricorda = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
+
+// Un'asta scaduta è già decisa, anche se nessuno l'ha ancora chiusa a mano.
+const esitoAsta = a => a.stato !== 'aperta' ? a.stato : ms(a.scade) > Date.now() ? 'aperta' : a.offerente ? 'assegnata' : 'deserta';
+const fineAsta = a => a.stato === 'aperta' || !a.chiuso ? ms(a.scade) : Math.min(ms(a.scade), ms(a.chiuso));
+const asteAperte = () => S.aste.filter(a => esitoAsta(a) === 'aperta' && png(a.personaggio));
+// Passaggi di proprietà di ogni avatar, in ordine. Vale solo chi compra dal vero proprietario (o dal mercato, se è libero).
+const iscritto = uid => S.utenti.some(u => u.id === uid);
+const passaggi = () => ricorda('passaggi', () => {
+  const m = {};
+  for (const a of S.aste.filter(a => esitoAsta(a) === 'assegnata' && png(a.personaggio)).sort((a, b) => fineAsta(a) - fineAsta(b))) {
+    const l = m[a.personaggio] ||= [], prima = l.at(-1);
+    if ((a.venditore || '') !== (iscritto(prima?.uid) ? prima.uid : '')) continue;
+    if (prima) prima.a = fineAsta(a);
+    l.push({ id: a.id, uid: a.vincitore || a.offerente, venditore: a.venditore || '', prezzo: a.offerta, da: fineAsta(a), a: Infinity });
+  }
+  return m;
+});
+// L'avatar di chi lascia il gioco torna libero.
+const possesso = pid => { const p = passaggi()[pid]?.at(-1); return p && iscritto(p.uid) ? p : undefined; };
+const proprietario = pid => possesso(pid)?.uid || '';
+const mieiAvatar = uid => S.pers.filter(p => proprietario(p.id) === uid);
+const inVendita = pid => asteAperte().find(a => a.personaggio === pid);
+
+// Formazione di una squadra in una settimana: gli iscritti scelti più gli avatar posseduti.
+// ok(d) dice se un'azione conta: solo da quando il personaggio è entrato in squadra.
+function formazione(owner, w) {
   const st = S.squadre.find(s => s.id === owner)?.storico || {};
   const k = Object.keys(st).map(Number).filter(n => n <= w).sort((a, b) => b - a)[0];
-  return k ? st[k] : null;
+  if (!k) return null;
+  const r = st[k];
+  // Squadre salvate con la vecchia formula: valgono com'erano fino alla fine di quella settimana.
+  if (!r.dal && k === w) return { r, capitano: r.capitano, capDal: 0, membri: r.membri.map(id => ({ id, ok: () => true })) };
+  const isc = r.membri.filter(id => !png(id)).slice(0, cfg().nIscritti).map(id => ({ id, ok: d => ms(d.creato) >= (r.dal?.[id] || 0) }));
+  const ini = ms(S.lega.inizio) + (w - 1) * SETT, fin = ini + SETT, avt = [];
+  for (const [id, l] of Object.entries(passaggi())) {
+    const p = l.filter(x => x.uid === owner && x.da < fin && x.a > ini);
+    if (p.length) avt.push({ id, ok: d => p.some(x => ms(d.creato) >= x.da && ms(d.creato) < x.a) });
+  }
+  return { r, capitano: r.capitano, capDal: r.capDal || 0, membri: [...avt, ...isc] };
 }
 function puntiSquadra(sq, w) {
-  const r = rosaDi(sq.id, w); if (!r) return 0;
-  let t = 0; for (const m of r.membri) t += puntiSettimana(m, w) * (r.capitano === m ? 2 : 1);
+  const f = formazione(sq.id, w); if (!f) return 0;
+  let t = 0;
+  for (const m of f.membri) {
+    t += puntiSettimana(m.id, w, m.ok);
+    if (f.capitano === m.id) t += puntiSettimana(m.id, w, d => m.ok(d) && ms(d.creato) >= f.capDal);
+  }
   return Math.round(t * 10) / 10;
 }
+// Premi di una settimana chiusa: { uid: crediti }. null finché la settimana è in corso o ci sono voti in sospeso.
+const premiDi = w => ricorda('premi' + w, () => {
+  if (w >= settimana() || w > cfg().durata || S.dich.some(d => d.giornata === w && d.stato === 'in_attesa')) return null;
+  const { premi, partecipazione } = cfg();
+  let l = S.squadre.map(s => ({ id: s.id, f: formazione(s.id, w), p: puntiSquadra(s, w) })).filter(x => x.f?.membri.length);
+  // Serve almeno un avatar in squadra, a meno che quella settimana non ne avesse nessuno.
+  const conAvatar = l.filter(x => x.f.membri.some(m => png(m.id)));
+  if (conAvatar.length) l = conAvatar;
+  return Object.fromEntries(l.map(x => { const pos = l.filter(y => y.p > x.p).length; return [x.id, x.p > 0 && pos < premi.length ? premi[pos] : partecipazione]; }));
+});
+const conto = uid => ricorda('conto' + uid, () => {
+  const c = cfg(), sett = c.creditiSett * (Math.min(settimana(), c.durata) - 1);
+  let premi = 0, acquisti = 0, vendite = 0;
+  for (let w = 1; w < settimana(); w++) premi += premiDi(w)?.[uid] || 0;
+  for (const l of Object.values(passaggi())) for (const p of l) { if (p.uid === uid) acquisti += p.prezzo; if (p.venditore === uid) vendite += p.prezzo; }
+  const iscritti = Object.values(S.squadre.find(s => s.id === uid)?.storico || {}).reduce((t, r) => t + (r.speso || 0), 0);
+  return { iniziali: c.iniziali, sett, premi, vendite, acquisti, iscritti, saldo: c.iniziali + sett + premi + vendite - acquisti - iscritti };
+});
+const crediti = uid => conto(uid).saldo;
+// Crediti e posti liberi, tolte le aste in cui sono in testa (tranne quella indicata).
+const inTesta = (uid, tranne) => asteAperte().filter(a => a.offerente === uid && a.id !== tranne);
+const offertaMax = (uid, tranne) => crediti(uid) - inTesta(uid, tranne).reduce((t, a) => t + a.offerta, 0);
+const postiAvatar = (uid, tranne) => cfg().nAvatar - mieiAvatar(uid).filter(p => !inVendita(p.id)?.offerente).length - inTesta(uid, tranne).length;
+
 function classifica(w) {
-  return S.squadre.map(sq => {
-    let stagione = 0; for (let i = 1; i <= settimana(); i++) stagione += puntiSquadra(sq, i);
-    return { ...sq, sett: puntiSquadra(sq, w), stagione: Math.round(stagione * 10) / 10 };
-  }).sort((a, b) => b.sett - a.sett || b.stagione - a.stagione);
+  return S.squadre.map(sq => ({ ...sq, sett: puntiSquadra(sq, w), crediti: crediti(sq.id), premio: premiDi(w)?.[sq.id] })).sort((a, b) => b.sett - a.sett || b.crediti - a.crediti);
 }
+const classificaCrediti = () => S.utenti.map(u => ({ u, c: crediti(u.id) })).sort((a, b) => b.c - a.c);
+const fmtTempo = s => { s = Math.max(0, s); const g = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return g ? `${g} g ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`; };
 function puntiGiocatori(w) { const m = {}; for (const u of listino()) { let t = 0; if (w) t = puntiSettimana(u.id, w); else for (let i = 1; i <= settimana(); i++) t += puntiSettimana(u.id, i); m[u.id] = Math.round(t * 10) / 10; } return m; }
 const daValidare = () => S.dich.filter(d => d.stato === 'in_attesa' && d.autore !== S.user.uid && d.giocatore !== S.user.uid).sort((a, b) => ms(b.creato) - ms(a.creato));
 
@@ -252,22 +329,23 @@ async function vota(id, voto) {
   } catch (e) { errore(e); }
 }
 
+const nuovaAsta = (personaggio, base, scade, venditore = '', daAsta = '') => ({ personaggio, base, offerta: base, offerente: '', vincitore: '', stato: 'aperta', scade, venditore, daAsta, creato: serverTimestamp() });
 async function rilancia(id, offerta) {
-  const max = offertaMax(S.user.uid);
+  memo.clear();
+  const max = offertaMax(S.user.uid, id);
+  if (finita()) return toast('Il campionato è finito');
   if (!(offerta > 0)) return toast("Scrivi un'offerta");
   if (offerta > max) return toast(`Puoi offrire al massimo ${max} crediti`);
-  if (vinte(S.user.uid).length >= S.lega.rosa) return toast('Hai già la rosa completa');
-  // Stessi limiti della squadra: 1 Primario e 2 personaggi per categoria.
-  const c = U(S.aste.find(x => x.id === id)?.personaggio)?.categoria, gia = vinte(S.user.uid).filter(x => U(x.personaggio)?.categoria === c).length;
-  if (gia >= (c === 'primario' ? 1 : 2)) return toast(`Hai già il massimo di personaggi della categoria ${CATEGORIE[c]?.nome}`);
+  if (postiAvatar(S.user.uid, id) < 1) return toast(`Puoi avere al massimo ${cfg().nAvatar} avatar`);
   try {
     await runTransaction(db, async tx => {
       const ref = doc(db, 'aste', id), s = await tx.get(ref), a = s.data();
       if (!s.exists() || a.stato !== 'aperta' || ms(a.scade) <= Date.now()) throw new Error("L'asta è chiusa");
-      if (offerta <= a.offerta) throw new Error(`Qualcuno ha già offerto ${a.offerta}: rilancia di più`);
-      // Un rilancio negli ultimi 15 secondi riporta il tempo a 15 secondi.
+      if (!a.offerente && offerta < a.offerta) throw new Error(`Si parte da ${a.offerta} crediti`);
+      if (a.offerente && offerta <= a.offerta) throw new Error(`Qualcuno ha già offerto ${a.offerta}: rilancia di più`);
+      // Un rilancio negli ultimi 30 secondi riporta il tempo a 30 secondi.
       const upd = { offerta, offerente: S.user.uid };
-      if (ms(a.scade) - Date.now() < 15000) upd.scade = Timestamp.fromMillis(Date.now() + 15000);
+      if (ms(a.scade) - Date.now() < 30000) upd.scade = Timestamp.fromMillis(Date.now() + 30000);
       tx.update(ref, upd);
     });
     toast(`Offerta di ${offerta} crediti!`);
@@ -280,7 +358,7 @@ async function preparaLega(uid) {
   if ((await getDoc(ref)).exists()) return false;
   // Le settimane di gioco partono dal lunedì di questa settimana.
   const lun = new Date(); lun.setHours(0, 0, 0, 0); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7));
-  await setDoc(ref, { nome: 'FantaHospital', inizio: Timestamp.fromDate(lun), budget: 200, rosa: 6, conferme: 2, rifiuti: 2, scadenzaOre: 48, asta: false, arbitri: [uid] });
+  await setDoc(ref, { nome: 'FantaHospital', inizio: Timestamp.fromDate(lun), conferme: 2, rifiuti: 2, scadenzaOre: 48, arbitri: [uid] });
   const b = writeBatch(db);
   for (const [codice, tipo, area, testo, punti, tag, c] of VOCI) b.set(doc(db, 'voci', codice), { tipo, area, testo, punti: tipo === 'b' ? punti : -punti, tag, cat: c, attiva: true });
   await b.commit();
@@ -295,7 +373,7 @@ function campiAvatar(a = {}) {
     <div><label for="aPelle">Carnagione</label><select id="aPelle">${opzioni([[0, 'Chiara'], [1, 'Media'], [2, 'Olivastra'], [3, 'Scura']], a.pelle | 0)}</select></div>
     <div><label for="aCap">Capelli</label><select id="aCap">${opzioni([[0, 'Corti'], [1, 'Lunghi'], [2, 'Raccolti'], [3, 'Calvo con stile'], [4, 'Ricci']], a.cap | 0)}</select></div>
     <div><label for="aColCap">Colore capelli</label><select id="aColCap">${opzioni([[0, 'Castani'], [1, 'Neri'], [2, 'Biondi'], [3, 'Rossi'], [4, 'Grigi']], a.colCap | 0)}</select></div>
-    <div><label for="aAcc">Accessorio</label><select id="aAcc">${opzioni([[0, 'Stetoscopio'], [1, 'Cuffietta'], [2, 'Occhiali'], [3, 'Mascherina'], [4, 'Tazza di caffè'], [5, 'Nessuno']], a.acc | 0)}</select></div>
+    <div><label for="aAcc">Accessorio</label><select id="aAcc">${opzioni([[0, 'Stetoscopio'], [1, 'Cuffietta'], [2, 'Occhiali'], [3, 'Mascherina'], [4, 'Tazza di caffè'], [6, 'Telefono'], [7, 'Cartellina'], [9, 'Berretto e fischietto'], [10, 'Scopa'], [11, 'Grembiule e tazzina'], [12, 'Berretto da guardia'], [13, 'Cravatta'], [14, 'Occhiali scuri'], [15, 'Megafono'], [16, 'Baffi'], [17, 'Casco e chiave inglese'], [18, 'Cappello da cuoco'], [19, 'Cuffie'], [5, 'Nessuno']], a.acc | 0)}</select></div>
   </div>`;
 }
 const schedaCat = K => `<b>Capacità, ${esc(K.capacita.nome)}:</b> ${esc(K.capacita.testo)}.<br><b>Deficit, ${esc(K.deficit.nome)}:</b> ${esc(K.deficit.testo)}.<br><b>Potere, ${esc(K.potere.nome)}:</b> ${esc(K.potere.testo)}.`;
@@ -316,7 +394,7 @@ const VISTE = {
       <form id="fAuth">
         <label for="email">Email</label><input id="email" type="email" required autocomplete="email">
         <label for="password">Password ${reg ? '(almeno 8 caratteri)' : ''}</label><input id="password" type="password" required minlength="${reg ? 8 : 1}" autocomplete="${reg ? 'new-password' : 'current-password'}">
-        ${reg ? campiProfilo() + `<p class="small muted">Iscrivendoti entri nel listino: gli altri potranno metterti in squadra. Chi si iscrive per primo diventa l'arbitro.</p>` : ''}
+        ${reg ? campiProfilo() + `<p class="small muted">Iscrivendoti entri nel listino: gli altri potranno comprarti a prezzo fisso. Chi si iscrive per primo diventa l'arbitro.</p>` : ''}
         <div class="row" style="margin-top:14px"><button>${reg ? 'Iscriviti e gioca' : 'Accedi'}</button>${reg ? '' : '<button type="button" class="ghost" data-act="resetPw">Password dimenticata?</button>'}</div>
       </form></div>`;
   },
@@ -329,12 +407,15 @@ const VISTE = {
     const sel = `<select id="selSett" style="width:auto">${opzioni(Array.from({ length: cur }, (_, i) => [cur - i, `Settimana ${cur - i}${cur - i === cur ? ' (in corso)' : ''}`]), w)}</select>`;
     let pod = '';
     if (!sq.length) pod = `<div class="empty"><h3>Ancora nessuna squadra</h3><p>Crea la tua squadra e porta i colleghi in campo.</p><a href="#squadra"><button>Crea la mia squadra</button></a></div>`;
-    else pod = `<div class="podium">${[1, 0, 2].map(i => { const s = sq[i]; if (!s) return '<div></div>'; const fs = (rosaDi(s.id, w)?.membri || s.membri).map(U).filter(Boolean).slice(0, 3); return `<div class="pod p${i + 1}"><div class="faces">${fs.map(u => avatar(u, i ? 40 : 52)).join('')}</div><div class="nm">${esc(s.nome)}</div><div class="pt">${fmt(s.sett)} pt</div><div class="blk">${i + 1}</div></div>`; }).join('')}</div>`;
-    const max = Math.max(1, ...sq.map(s => Math.abs(s.sett))), pg = puntiGiocatori(w);
+    else pod = `<div class="podium">${[1, 0, 2].map(i => { const s = sq[i]; if (!s) return '<div></div>'; const fs = (formazione(s.id, w)?.membri || []).map(m => U(m.id)).filter(Boolean).slice(0, 3); return `<div class="pod p${i + 1}"><div class="faces">${fs.map(u => avatar(u, i ? 40 : 52)).join('')}</div><div class="nm">${esc(s.nome)}</div><div class="pt">${fmt(s.sett)} pt</div><div class="blk">${i + 1}</div></div>`; }).join('')}</div>`;
+    const L = cfg(), max = Math.max(1, ...sq.map(s => Math.abs(s.sett))), pg = puntiGiocatori(w), cc = classificaCrediti(), chiusa = premiDi(w);
     const cg = listino().map(u => ({ u, p: pg[u.id] || 0 })).sort((a, b) => b.p - a.p);
-    return `<div class="row sp"><h2>Graduatoria della settimana</h2>${sel}</div>${pod}
-      <div class="two"><div class="card"><h3>Squadre</h3><p class="small muted">Punti della settimana scelta. A destra il totale di stagione.</p>${sq.map((s, i) => `<div class="rank"><b class="n">${i + 1}</b><div><b>${esc(s.nome)}</b>${i === sq.length - 1 && sq.length > 1 ? ' <span class="tag m">Maglia Nera</span>' : ''}<div class="small muted">di ${esc(U(s.id)?.nome)} · stagione ${esc(fmt(s.stagione))} pt</div><div class="bar"><i style="width:${Math.max(0, s.sett) / max * 100}%"></i></div></div><span class="big">${fmt(s.sett)}</span></div>`).join('') || '<p class="muted">Nessuna squadra.</p>'}</div>
-      <div class="card"><h3>Personaggi</h3><p class="small muted">Azioni validate, con capacità, deficit e poteri. Senza capitano.</p>${cg.slice(0, 20).map((r, i) => `<div class="rank"><b class="n">${i + 1}</b><div class="pc">${avatar(r.u, 40)}<div><b>${esc(nomeU(r.u))}</b><div class="small muted">${esc(cat(r.u).nome)}${png(r.u.id) ? ' · personaggio' : ''}</div></div></div><span class="big">${esc(sgn(r.p))}</span></div>`).join('')}</div></div>`;
+    const top = cc.filter(x => x.c === cc[0]?.c).map(x => x.u.nome), inSospeso = Array.from({ length: Math.min(cur - 1, L.durata) }, (_, i) => i + 1).some(x => !premiDi(x));
+    const fine = finita() ? `<div class="okbox" style="margin-bottom:16px">${inSospeso ? 'Il campionato è finito, ma ci sono ancora azioni da votare: il vincitore si decide quando sono chiuse.' : `<b>Il campionato è finito.</b> ${top.length > 1 ? 'Vincono a pari merito' : 'Vince'} ${esc(top.join(', '))} con ${cc[0]?.c} crediti rimasti.`}</div>` : '';
+    return `${fine}<div class="row sp"><h2>Graduatoria della settimana</h2>${sel}</div>${pod}
+      <div class="two"><div><div class="card"><h3>Squadre</h3><p class="small muted">${w > L.durata ? 'Settimana fuori dal campionato: nessun premio.' : chiusa ? 'Settimana chiusa: i premi in crediti sono già stati assegnati.' : w < cur ? 'I premi arrivano quando tutte le azioni della settimana hanno un esito.' : `Domenica a mezzanotte la graduatoria assegna i crediti: ${L.premi.join(', ')} ai primi ${L.premi.length} con punti positivi, ${L.partecipazione} agli altri. Serve almeno un avatar in squadra.`}</p>${sq.map((s, i) => `<div class="rank"><b class="n">${i + 1}</b><div><b>${esc(s.nome)}</b>${i === sq.length - 1 && sq.length > 1 ? ' <span class="tag m">Maglia Nera</span>' : ''}<div class="small muted">di ${esc(U(s.id)?.nome)}${s.premio ? ` · premio +${s.premio} cr` : ''}</div><div class="bar"><i style="width:${Math.max(0, s.sett) / max * 100}%"></i></div></div><span class="big">${fmt(s.sett)}</span></div>`).join('') || '<p class="muted">Nessuna squadra.</p>'}</div>
+      <div class="card" style="margin-top:16px"><h3>Classifica generale: crediti</h3><p class="small muted">Settimana ${Math.min(cur, L.durata)} di ${L.durata}. Alla fine vince chi ha più crediti rimasti. Gli avatar posseduti non contano: conviene venderli all'ultima asta.</p>${cc.map((r, i) => `<div class="rank"><b class="n">${i + 1}</b><div class="pc">${avatar(r.u, 36)}<div><b>${esc(r.u.nome)}</b><div class="small muted">${mieiAvatar(r.u.id).length} avatar</div></div></div><span class="big">${r.c}</span></div>`).join('')}</div></div>
+      <div class="card"><h3>Personaggi</h3><p class="small muted">Azioni validate, con capacità, deficit e poteri. Senza capitano.</p>${cg.slice(0, 25).map((r, i) => `<div class="rank"><b class="n">${i + 1}</b><div class="pc">${avatar(r.u, 40)}<div><b>${esc(nomeU(r.u))}</b><div class="small muted">${esc(cat(r.u).nome)}${png(r.u.id) ? ' · avatar' : ''}</div></div></div><span class="big">${esc(sgn(r.p))}</span></div>`).join('')}</div></div>`;
   },
 
   validare() {
@@ -357,64 +438,80 @@ const VISTE = {
   dichiara() {
     const g = ui.giocatore ?? S.user.uid;
     const cg = U(g)?.categoria;
-    const voci = S.voci.filter(v => v.attiva !== false && (!v.cat || v.cat === cg) && (ui.tipo === 'all' || v.tipo === ui.tipo) && (ui.area === 'all' || v.area === ui.area)).sort((a, b) => b.punti - a.punti);
+    const voci = S.voci.filter(v => v.attiva !== false && (!v.cat || v.cat === cg || v.cat === g) && (ui.tipo === 'all' || v.tipo === ui.tipo) && (ui.area === 'all' || v.area === ui.area)).sort((a, b) => b.punti - a.punti);
     return `<h2>Dichiara un'azione</h2><p class="muted">Tutti gli altri giocatori ricevono un avviso e decidono se convalidarla.</p>
-      <div class="card"><label for="dGioc">Chi l'ha fatta?</label><select id="dGioc">${S.utenti.length ? `<optgroup label="Iscritti">${opzioni(S.utenti.map(u => [u.id, u.id === S.user.uid ? u.nome + ' (io)' : u.nome]), g)}</optgroup>` : ''}${S.pers.length ? `<optgroup label="Personaggi dell'arbitro">${opzioni(S.pers.map(u => [u.id, u.nome]), g)}</optgroup>` : ''}</select>
+      <div class="card"><label for="dGioc">Chi l'ha fatta?</label><select id="dGioc">${S.utenti.length ? `<optgroup label="Iscritti">${opzioni(S.utenti.map(u => [u.id, u.id === S.user.uid ? u.nome + ' (io)' : u.nome]), g)}</optgroup>` : ''}${avatarAttivi().length ? `<optgroup label="Avatar">${opzioni(avatarAttivi().sort((a, b) => a.nome.localeCompare(b.nome)).map(u => [u.id, u.nome]), g)}</optgroup>` : ''}</select>
       <p class="small muted" style="margin:8px 0 0">${schedaCat(cat(U(g)))}</p><h3 style="margin-top:18px">Cosa ha combinato?</h3>
       <div class="row" style="margin:10px 0;gap:6px">${[['all', 'Tutti'], ['b', 'Bonus'], ['m', 'Malus']].map(([k, n]) => `<button class="sec" data-act="tipo" data-v="${k}" style="min-height:38px;${ui.tipo === k ? 'background:var(--blue);color:#fff' : ''}">${n}</button>`).join('')}</div>
       <div class="row" style="margin:0 0 10px;gap:6px">${[['all', 'Tutte le aree'], ...Object.entries(AREE)].map(([k, n]) => `<button class="sec" data-act="area" data-v="${k}" style="min-height:38px;${ui.area === k ? 'background:var(--blue);color:#fff' : ''}">${n}</button>`).join('')}</div>
-      <div class="vgrid">${voci.map(v => `<button type="button" class="voce ${v.tipo} ${ui.voce === v.id ? 'sel' : ''}" data-act="voce" data-id="${esc(v.id)}"><span>${esc(v.testo)}<br><small class="muted">${esc(AREE[v.area] || v.area)}${v.cat ? ' · solo ' + esc(CATEGORIE[v.cat]?.nome) : ''}</small></span><b>${esc(sgn(v.punti))}</b></button>`).join('')}</div>
+      <div class="vgrid">${voci.map(v => `<button type="button" class="voce ${v.tipo} ${ui.voce === v.id ? 'sel' : ''}" data-act="voce" data-id="${esc(v.id)}"><span>${esc(v.testo)}<br><small class="muted">${esc(AREE[v.area] || v.area)}${v.cat ? ' · solo ' + esc(CATEGORIE[v.cat]?.nome || U(v.cat)?.nome || '') : ''}</small></span><b>${esc(sgn(v.punti))}</b></button>`).join('')}</div>
       <label for="dNota">Nota (facoltativa, mai dati di pazienti)</label><input id="dNota" maxlength="120" placeholder="Es. seduta del martedì, guardia del 14">
       <div class="row" style="margin-top:14px"><button data-act="dichiara" ${ui.voce ? '' : 'disabled'}>Invia ai colleghi</button></div></div>`;
   },
 
   squadra() {
-    const L = S.lega, mia = S.squadre.find(s => s.id === S.user.uid);
-    if (ui.rosa === null) { ui.rosa = mia ? mia.membri.filter(id => id !== S.user.uid && (!asta() || assegnato(id)?.vincitore === S.user.uid)) : []; ui.cap = ui.rosa.includes(mia?.capitano) ? mia.capitano : null; }
-    const err = erroriSquadra(), spesa = ui.rosa.filter(U).reduce((a, id) => a + prezzo(id), 0);
-    // Non si può scegliere se stessi. In fase d'asta si sceglie solo tra i personaggi vinti.
-    const lista = (asta() ? vinte(S.user.uid).map(a => U(a.personaggio)).filter(Boolean) : listino().filter(u => u.id !== S.user.uid)).sort((a, b) => prezzo(b.id) - prezzo(a.id));
-    const nota = asta() ? `<div class="okbox" style="margin:0 0 12px">Fase d'asta: la rosa si compone con i personaggi che hai vinto all'<a href="#asta">asta</a>, al prezzo pagato. Hai speso ${spesoAsta(S.user.uid)} crediti.</div>` : '';
-    return `<h2>La mia squadra</h2><div class="card">
+    const L = cfg(), io = S.user.uid, mia = S.squadre.find(s => s.id === io), w = settimana(), f = formazione(io, w);
+    if (ui.rosa === null) {
+      ui.rosa = (f?.r.membri || []).filter(id => id !== io && S.utenti.some(u => u.id === id)).slice(0, L.nIscritti);
+      ui.cap = f?.capitano ?? null;
+    }
+    const av = mieiAvatar(io), nuovi = daPagare(), costo = nuovi.length * L.prezzo, disp = offertaMax(io), c = conto(io);
+    const capOk = ui.cap && (ui.rosa.includes(ui.cap) || av.some(a => a.id === ui.cap)), err = erroriSquadra();
+    const stella = id => `<span data-act="cap" data-id="${esc(id)}" role="button" aria-label="Capitano" style="font-size:26px;padding:4px;cursor:pointer;color:${ui.cap === id ? 'var(--gold)' : 'var(--line)'}">★</span>`;
+    const lista = S.utenti.filter(u => u.id !== io).sort((a, b) => ui.rosa.includes(b.id) - ui.rosa.includes(a.id) || a.nome.localeCompare(b.nome));
+    return `<h2>La mia squadra</h2>
+      ${finita() ? '<p class="warn">Il campionato è finito: la squadra non si cambia più.</p>' : ''}
+      ${f && !f.r.dal ? '<p class="warn">La tua squadra è salvata con la vecchia formula e conta così fino a domenica. Per la nuova formula scegli i tuoi iscritti qui sotto e salva.</p>' : ''}
+      <div class="two"><div><div class="card">
       <div class="av-opts"><div><label for="sNome">Nome squadra</label><input id="sNome" maxlength="40" value="${esc(ui.sNome ?? mia?.nome ?? '')}" placeholder="Es. Real Bisturi"></div>
       <div><label for="sMotto">Motto</label><input id="sMotto" maxlength="80" value="${esc(ui.sMotto ?? mia?.motto ?? '')}" placeholder="Es. Mai una guardia tranquilla"></div></div>
-      ${nota}<label>Rosa: ${L.rosa} personaggi, ${L.budget} crediti, al massimo 1 Primario e 2 della stessa categoria. Non puoi mettere in squadra te stesso. Tocca per scegliere, la stella fa il capitano (punti x2). I cambi valgono dalla settimana in corso.</label>
-      <div class="pick">${lista.map(u => { const on = ui.rosa.includes(u.id); return `<button type="button" data-act="rosa" data-id="${esc(u.id)}" class="${on ? 'sel' : ''}">${avatar(u, 34)}<span style="flex:1">${esc(u.nome)}<br><small class="muted">${prezzo(u.id)} cr · ${esc(cat(u).nome)}${png(u.id) ? ' · personaggio' : ''}</small></span>${on ? `<span data-act="cap" data-id="${esc(u.id)}" role="button" aria-label="Capitano" style="font-size:22px;color:${ui.cap === u.id ? 'var(--gold)' : 'var(--line)'}">★</span>` : ''}</button>`; }).join('')}</div>
-      <div class="${err.length ? 'warn' : 'okbox'}">Spesi ${spesa} di ${L.budget} crediti. ${esc(err.join(' ') || 'Squadra regolare.')}</div>
-      <div class="row" style="margin-top:14px"><button data-act="salvaSquadra">Salva squadra</button></div></div>`;
+      <h3 style="margin-top:18px">Avatar: ${av.length} di ${L.nAvatar}</h3><p class="small muted">Si comprano all'<a href="#asta">asta</a> ed entrano in squadra da soli. La stella sceglie il capitano, che fa punti doppi.</p>
+      ${av.map(u => { const v = inVendita(u.id); return `<div class="linea"><div class="pc">${avatar(u, 44)}<div><b>${esc(u.nome)}</b><div class="small muted">pagato ${possesso(u.id).prezzo} cr${v ? ` · in vendita, ${v.offerente ? 'offerta ' + v.offerta : 'base ' + v.base} cr` : ''}</div></div></div><span class="row" style="gap:6px">${!v && astaAperta() && !finita() ? `<button class="sec" data-act="vendi" data-id="${esc(u.id)}">Vendi</button>` : ''}${stella(u.id)}</span></div>`; }).join('') || '<p class="muted">Ancora nessun avatar.</p>'}
+      <h3 style="margin-top:18px">Giocatori iscritti: ${ui.rosa.length} di ${L.nIscritti}</h3><p class="small muted">Costano ${L.prezzo} crediti ciascuno, uguale per tutti, e possono stare in più squadre. Si paga quando entrano, e chi esce non viene rimborsato. Non puoi scegliere te stesso.</p>
+      <div class="pick">${lista.map(u => { const on = ui.rosa.includes(u.id); return `<button type="button" data-act="rosa" data-id="${esc(u.id)}" class="${on ? 'sel' : ''}">${avatar(u, 34)}<span style="flex:1">${esc(u.nome)}<br><small class="muted">${on && !nuovi.includes(u.id) ? 'già pagato' : L.prezzo + ' cr'} · ${esc(cat(u).nome)}</small></span>${on ? stella(u.id) : ''}</button>`; }).join('') || '<p class="muted">Non ci sono ancora altri iscritti.</p>'}</div>
+      <div class="${err.length || !capOk ? 'warn' : 'okbox'}">${costo ? `Da pagare: ${costo} crediti per ${nuovi.length} ${nuovi.length === 1 ? 'giocatore' : 'giocatori'}.` : 'Niente da pagare.'} Hai ${disp} crediti disponibili. ${esc(err.join(' '))}</div>
+      <div class="row" style="margin-top:14px"><button data-act="salvaSquadra" ${finita() ? 'disabled' : ''}>${costo ? `Paga ${costo} crediti e salva` : 'Salva squadra'}</button></div>
+      <p class="small muted">Chi entra ora fa punti da adesso in poi. I punti già fatti da chi esce questa settimana si perdono.</p></div></div>
+      <div class="card"><h3>I tuoi crediti: ${c.saldo}</h3><p class="small muted">Alla fine delle ${L.durata} settimane vince chi ha più crediti rimasti.</p>
+      ${[['Crediti iniziali', c.iniziali], ['Crediti settimanali', c.sett], ['Premi delle graduatorie', c.premi], ['Vendite di avatar', c.vendite], ['Avatar comprati', -c.acquisti], ['Giocatori iscritti comprati', -c.iscritti]].map(([n, v]) => `<div class="linea"><span>${n}</span><b>${esc(sgn(v))}</b></div>`).join('')}
+      ${inTesta(io).length ? `<p class="small muted">Impegnati nelle aste in cui sei in testa: ${c.saldo - disp}. Ne restano ${disp}.</p>` : ''}</div></div>`;
   },
 
   giocatori() {
     const pg = puntiGiocatori(null);
-    const scheda = u => `<div class="card"><div class="pc">${avatar(u, 72)}<div><h3>${esc(u.nome)}</h3>${u.soprannome ? `<div class="muted">"${esc(u.soprannome)}"</div>` : ''}<div class="row" style="margin-top:6px;gap:6px"><span class="tag">${esc(cat(u).nome)}</span>${S.lega.arbitri.includes(u.id) ? '<span class="tag b">Arbitro</span>' : ''}${png(u.id) ? '<span class="tag m">Personaggio</span>' : ''}${asta() && assegnato(u.id) ? `<span class="tag">di ${esc(U(assegnato(u.id).vincitore)?.nome)}</span>` : ''}</div></div></div>
-      <div class="row sp" style="margin-top:12px"><span><b>${u.quota}</b> crediti</span><span><b>${esc(sgn(pg[u.id] || 0))}</b> punti di stagione</span></div>
-      <p class="small" style="margin:8px 0 0">${schedaCat(cat(u))}</p>${u.tormentone ? `<p class="small" style="margin:8px 0 0"><b>Tormentone:</b> ${esc(u.tormentone)}</p>` : ''}</div>`;
-    return `<h2>Il bestiario</h2><p class="muted">Ogni personaggio ha la capacità, il deficit e il potere della sua categoria.</p><h3>Iscritti</h3><div class="grid">${S.utenti.map(scheda).join('')}</div>
-      ${S.pers.length ? `<h3 style="margin-top:24px">Personaggi dell'arbitro</h3><p class="muted small">Non sono iscritti e non giocano: sono gli imprevisti del reparto. Si possono mettere in squadra e le loro azioni le dichiara chiunque.</p><div class="grid">${S.pers.map(scheda).join('')}</div>` : ''}`;
+    const azioni = u => { const l = S.voci.filter(v => v.attiva !== false && v.cat && (v.cat === u.categoria || v.cat === u.id)).sort((a, b) => b.punti - a.punti); return l.length ? `<details><summary>Le sue azioni (${l.length})</summary>${l.map(v => `<div class="linea small"><span>${esc(v.testo)}</span><b style="color:${v.punti < 0 ? 'var(--red)' : 'var(--ok)'}">${esc(sgn(v.punti))}</b></div>`).join('')}</details>` : ''; };
+    const scheda = u => { const a = png(u.id), p = a && proprietario(u.id); return `<div class="card"><div class="pc">${avatar(u, 72)}<div><h3>${esc(u.nome)}</h3>${u.soprannome ? `<div class="muted">"${esc(u.soprannome)}"</div>` : ''}<div class="row" style="margin-top:6px;gap:6px"><span class="tag">${esc(cat(u).nome)}</span>${S.lega.arbitri.includes(u.id) ? '<span class="tag b">Arbitro</span>' : ''}${a ? `<span class="tag ${p ? 'b' : ''}">${p ? 'di ' + esc(U(p)?.nome || 'chi è uscito') : 'Libero'}</span>` : ''}</div></div></div>
+      <div class="row sp" style="margin-top:12px"><span><b>${a ? u.quota : cfg().prezzo}</b> crediti</span><span><b>${esc(sgn(pg[u.id] || 0))}</b> punti in tutto</span></div>
+      <p class="small" style="margin:8px 0 0">${schedaCat(cat(u))}</p>${u.tormentone ? `<p class="small" style="margin:8px 0 0"><b>Tormentone:</b> ${esc(u.tormentone)}</p>` : ''}${azioni(u)}</div>`; };
+    const av = avatarAttivi().sort((a, b) => b.quota - a.quota);
+    return `<h2>Il bestiario</h2><h3>Avatar</h3><p class="muted">Figure tipiche dell'ospedale. Non giocano: tutti le osservano, dichiarano le loro azioni e le votano. Si comprano all'asta e ognuna sta in una sola squadra.</p>
+      ${av.length ? `<div class="grid">${av.map(scheda).join('')}</div>` : `<p class="warn">Gli avatar non sono ancora stati caricati. ${arbitro() ? 'Caricali dal pannello Arbitro.' : 'Li carica l\'arbitro.'}</p>`}
+      <h3 style="margin-top:24px">Giocatori iscritti</h3><p class="muted">Costano ${cfg().prezzo} crediti ciascuno e possono stare in più squadre.</p><div class="grid">${S.utenti.map(scheda).join('')}</div>`;
   },
 
   asta() {
-    const L = S.lega, aperte = S.aste.filter(a => a.stato === 'aperta'), ora = Date.now(), max = offertaMax(S.user.uid);
-    const occupati = new Set(S.aste.filter(a => ['aperta', 'assegnata'].includes(a.stato)).map(a => a.personaggio));
-    const liberi = listino().filter(u => !occupati.has(u.id));
-    const carta = a => { const u = U(a.personaggio), finita = ms(a.scade) <= ora, mio = a.personaggio === S.user.uid;
-      const puo = !mio && !finita && vinte(S.user.uid).length < L.rosa;
-      return `<div class="card asta"><div class="pc">${u ? avatar(u, 72) : ''}<div><h3>${esc(u?.nome || 'Personaggio rimosso')}</h3><div class="small muted">${esc(cat(u).nome)} · listino ${u?.quota ?? '?'} cr · base ${a.base}</div></div></div>
-        <div class="row sp" style="margin-top:12px"><div><div class="small muted">Offerta più alta</div><div class="big">${a.offerta} cr</div><div class="small">${a.offerente ? esc(U(a.offerente)?.nome || '') + (a.offerente === S.user.uid ? ' (tu)' : '') : 'Nessuna offerta, si parte dalla base'}</div></div>
-        <div style="text-align:right"><div class="small muted">Tempo</div><div class="big" data-scade="${ms(a.scade)}">${Math.max(0, Math.ceil((ms(a.scade) - ora) / 1000))} s</div></div></div>
-        ${mio ? '<p class="warn">Sei tu all\'asta: non puoi fare offerte su te stesso.</p>' : ''}
-        ${puo ? `<div class="row" style="margin-top:12px;gap:6px">${[1, 5, 10].map(n => `<button data-act="rilancia" data-id="${esc(a.id)}" data-v="${a.offerta + n}" ${a.offerta + n > max ? 'disabled' : ''}>${a.offerta + n} cr</button>`).join('')}
-          <input id="off_${esc(a.id)}" type="number" min="${a.offerta + 1}" max="${max}" placeholder="Altra cifra" style="width:110px"><button class="sec" data-act="offri" data-id="${esc(a.id)}">Offri</button></div><p class="small muted">Puoi offrire fino a ${max} crediti.</p>` : ''}
-        <div class="row" style="margin-top:12px;gap:6px">${finita && a.offerente ? `<button class="ok" data-act="chiudiAsta" data-id="${esc(a.id)}" data-v="assegnata">Aggiudica a ${esc(U(a.offerente)?.nome)}</button>` : ''}${finita && !a.offerente ? `<button class="sec" data-act="chiudiAsta" data-id="${esc(a.id)}" data-v="deserta">Chiudi: nessuna offerta</button>` : ''}
-        ${arbitro() && !finita && a.offerente ? `<button class="ok" data-act="chiudiAsta" data-id="${esc(a.id)}" data-v="assegnata">Arbitro: aggiudica ora</button>` : ''}${arbitro() ? `<button class="ghost" data-act="chiudiAsta" data-id="${esc(a.id)}" data-v="annullata">Annulla</button>` : ''}</div></div>`; };
-    const riepilogo = S.utenti.map(u => ({ u, v: vinte(u.id) })).sort((a, b) => b.v.length - a.v.length);
-    return `<h2>Asta</h2>${!asta() ? '<p class="warn">La fase d\'asta non è attiva: le squadre si fanno ancora dal listino. L\'arbitro la attiva dal suo pannello.</p>' : ''}
-      <p class="muted">L'arbitro mette all'asta un personaggio alla volta. Vince l'offerta più alta allo scadere del tempo; un rilancio negli ultimi 15 secondi allunga il tempo. Ogni personaggio va a una sola squadra, al prezzo pagato, e nessuno può fare offerte su se stesso.</p>
-      ${aperte.map(carta).join('') || '<div class="card"><p class="muted">Nessun personaggio all\'asta in questo momento.</p></div>'}
-      ${arbitro() ? `<div class="card" style="margin-top:16px"><h3>Arbitro: metti all'asta</h3><div class="av-opts"><div><label for="asPers">Personaggio</label><select id="asPers">${opzioni(liberi.map(u => [u.id, `${u.nome} (${cat(u).nome}, ${u.quota} cr)${png(u.id) ? ' · personaggio' : ''}`]), '')}</select></div>
-        <div><label for="asBase">Base d'asta</label><input id="asBase" type="number" min="1" value="1"></div><div><label for="asDur">Durata</label><select id="asDur">${opzioni([[30, '30 secondi'], [60, '1 minuto'], [120, '2 minuti'], [300, '5 minuti']], 60)}</select></div></div>
-        <div class="row" style="margin-top:10px"><button data-act="apriAsta" ${liberi.length ? '' : 'disabled'}>Metti all'asta</button></div></div>` : ''}
-      <div class="card" style="margin-top:16px"><h3>Chi ha preso chi</h3>${riepilogo.map(({ u, v }) => `<div class="linea"><div class="pc">${avatar(u, 36)}<div><b>${esc(u.nome)}</b><div class="small muted">${v.length} di ${L.rosa} · spesi ${spesoAsta(u.id)} di ${L.budget} cr</div><div class="small">${v.map(a => `${esc(U(a.personaggio)?.nome || '?')} (${a.offerta})${arbitro() ? ` <button class="ghost" data-act="togliAsta" data-id="${esc(a.id)}" style="min-height:24px;padding:0 6px">annulla</button>` : ''}`).join(', ') || 'Ancora nessuno'}</div></div></div></div>`).join('')}</div>`;
+    const L = cfg(), io = S.user.uid, ora = Date.now(), aperte = asteAperte().sort((a, b) => ms(a.scade) - ms(b.scade) || b.base - a.base), fuori = finita();
+    const liberi = avatarAttivi().filter(p => !proprietario(p.id) && !inVendita(p.id)).sort((a, b) => b.quota - a.quota);
+    const carta = a => { const u = U(a.personaggio), K = cat(u), mio = a.venditore === io, primo = !a.offerente, minimo = primo ? a.offerta : a.offerta + 1, max = offertaMax(io, a.id), posti = postiAvatar(io, a.id), testa = a.offerente === io;
+      const cifre = primo ? [a.offerta, a.offerta + 10, a.offerta + 25] : [a.offerta + 5, a.offerta + 10, a.offerta + 25];
+      return `<div class="card asta"><div class="pc">${avatar(u, 72)}<div><h3>${esc(u.nome)}</h3><div class="small muted">${a.venditore ? 'In vendita da ' + esc(U(a.venditore)?.nome || '?') : 'Libero'} · listino ${u.quota} cr</div><div class="small"><b>${esc(K.potere.nome)}:</b> ${esc(K.potere.testo)}</div></div></div>
+        <div class="row sp" style="margin-top:12px"><div><div class="small muted">${primo ? "Base d'asta" : 'Offerta più alta'}</div><div class="big">${a.offerta} cr</div><div class="small">${primo ? 'Nessuna offerta' : esc(U(a.offerente)?.nome || '') + (testa ? ' (tu)' : '')}</div></div>
+        <div style="text-align:right"><div class="small muted">Mancano</div><div class="big" data-scade="${ms(a.scade)}">${fmtTempo(Math.ceil((ms(a.scade) - ora) / 1000))}</div></div></div>
+        ${fuori ? '' : mio ? '<p class="okbox">Lo stai vendendo tu: se nessuno fa offerte, resta nella tua squadra.</p>' : testa ? '<p class="okbox">Sei in testa.</p>' : posti < 1 ? `<p class="warn">Hai già ${L.nAvatar} avatar, contando le aste in cui sei in testa. Per comprarne un altro vendine uno.</p>` : max < minimo ? `<p class="warn">Hai ${max} crediti disponibili: non bastano.</p>`
+          : `<div class="row" style="margin-top:12px;gap:6px">${cifre.map(n => `<button data-act="rilancia" data-id="${esc(a.id)}" data-v="${n}" ${n > max ? 'disabled' : ''}>${n} cr</button>`).join('')}<input id="off_${esc(a.id)}" type="number" inputmode="numeric" min="${minimo}" max="${max}" placeholder="Altra cifra" aria-label="Altra cifra" style="width:120px"><button class="sec" data-act="offri" data-id="${esc(a.id)}">Offri</button></div>`}
+        ${arbitro() ? `<div class="row" style="margin-top:10px;gap:6px">${a.offerente ? `<button class="ghost" data-act="chiudiAsta" data-id="${esc(a.id)}" data-v="assegnata">Arbitro: aggiudica ora</button>` : ''}<button class="ghost" data-act="chiudiAsta" data-id="${esc(a.id)}" data-v="annullata">Annulla</button></div>` : ''}</div>`; };
+    const mieiVend = astaAperta() ? mieiAvatar(io).filter(p => !inVendita(p.id)) : [];
+    return `<h2>Asta degli avatar</h2>${avvisoRegole()}
+      ${fuori ? '<p class="warn">Il campionato è finito: non si compra e non si vende più.</p>' : ''}
+      <div class="card"><div class="row sp"><div><div class="small muted">Crediti disponibili</div><div class="big">${offertaMax(io)}</div></div><div><div class="small muted">Posti liberi per avatar</div><div class="big">${Math.max(0, postiAvatar(io))}</div></div><div style="text-align:right"><div class="small muted">Asta della settimana</div><div class="big" ${astaAperta() ? `data-scade="${ms(L.astaFine)}"` : ''}>${astaAperta() ? fmtTempo(Math.ceil((ms(L.astaFine) - ora) / 1000)) : 'Chiusa'}</div></div></div>
+      <p class="small muted" style="margin-bottom:0">Vince l'offerta più alta allo scadere. Un rilancio negli ultimi 30 secondi riporta il tempo a 30 secondi. ${astaAperta() ? 'Finché l\'asta è aperta puoi anche vendere i tuoi avatar.' : 'La apre l\'arbitro, una volta a settimana.'}</p></div>
+      ${arbitro() && !fuori && !astaAperta() ? `<div class="card" style="margin-top:16px"><h3>Arbitro: apri l'asta della settimana</h3><p class="small muted">Mette all'asta insieme tutti gli avatar liberi (${liberi.length}), con base al prezzo di listino, e permette a tutti di vendere i propri.</p><div class="row"><select id="asSett" aria-label="Durata" style="width:auto">${opzioni([[3600, '1 ora'], [10800, '3 ore'], [43200, '12 ore'], [86400, '24 ore'], [172800, '2 giorni']], 86400)}</select><button data-act="apriSettimana">Apri l'asta</button></div></div>` : ''}
+      ${mieiVend.length && !fuori ? `<div class="card" style="margin-top:16px"><h3>Vendi un tuo avatar</h3>${mieiVend.map(u => `<div class="linea"><div class="pc">${avatar(u, 40)}<div><b>${esc(u.nome)}</b><div class="small muted">pagato ${possesso(u.id).prezzo} cr</div></div></div><button class="sec" data-act="vendi" data-id="${esc(u.id)}">Vendi</button></div>`).join('')}</div>` : ''}
+      <div class="grid" style="margin-top:16px">${aperte.map(carta).join('') || '<div class="card"><p class="muted">Nessun avatar all\'asta in questo momento.</p></div>'}</div>
+      ${arbitro() && !fuori && liberi.length ? `<div class="card" style="margin-top:16px"><h3>Arbitro: metti all'asta un solo avatar</h3><div class="av-opts"><div><label for="asPers">Avatar</label><select id="asPers">${opzioni(liberi.map(u => [u.id, `${u.nome} (${u.quota} cr)`]), '')}</select></div>
+        <div><label for="asBase">Base d'asta</label><input id="asBase" type="number" min="1" placeholder="Vuoto = listino"></div><div><label for="asDur">Durata</label><select id="asDur">${opzioni([[60, '1 minuto'], [300, '5 minuti'], [3600, '1 ora'], [86400, '24 ore']], 300)}</select></div></div>
+        <div class="row" style="margin-top:10px"><button class="sec" data-act="apriAsta">Metti all'asta</button></div></div>` : ''}
+      <div class="card" style="margin-top:16px"><h3>Chi ha preso chi</h3>${S.utenti.map(u => ({ u, v: mieiAvatar(u.id) })).sort((a, b) => b.v.length - a.v.length).map(({ u, v }) => `<div class="linea"><div class="pc">${avatar(u, 36)}<div><b>${esc(u.nome)}</b><div class="small muted">${v.length} di ${L.nAvatar} avatar · ${crediti(u.id)} crediti</div><div class="small">${v.map(p => `${esc(p.nome)} (${possesso(p.id).prezzo})${arbitro() ? ` <button class="ghost" data-act="togliAsta" data-id="${esc(possesso(p.id).id)}" style="min-height:24px;padding:0 6px">annulla</button>` : ''}`).join(', ') || 'Ancora nessuno'}</div></div></div></div>`).join('')}</div>`;
   },
 
   sfotto() {
@@ -424,11 +521,12 @@ const VISTE = {
   },
 
   regole() {
-    const L = S.lega;
+    const L = cfg();
     return `<h2>Regolamento in breve</h2><div class="two rules"><div class="card"><h3>Le regole d'oro</h3><ol><li><b>Mai i pazienti.</b> Nessun bonus o malus su pazienti, diagnosi, terapie o dati sanitari.</li><li><b>Mai gli errori clinici.</b> Si premiano puntualità, organizzazione e spirito di squadra.</li><li><b>Sfottò sì, umiliazione no.</b></li><li><b>Diritto di uscita.</b> Chi non vuole giocare chiede all'arbitro di essere tolto.</li></ol>
       <h3>Come si fanno punti</h3><ol><li>Chi ha fatto un'azione (o un collega che l'ha vista) la dichiara.</li><li>Tutti gli altri ricevono un avviso.</li><li>Con ${L.conferme} conferme l'azione vale, con ${L.rifiuti} rifiuti è respinta.</li><li>Dopo ${L.scadenzaOre} ore senza esito scade e non vale.</li><li>L'arbitro può ribaltare un esito in caso di contestazione.</li></ol></div>
-      <div class="card"><h3>Squadre</h3><ul><li>${L.rosa} giocatori con ${L.budget} crediti.</li><li>Al massimo 1 Primario e 2 personaggi della stessa categoria.</li><li>Il capitano fa punti doppi.</li><li>Nessuno può mettere in squadra se stesso.</li><li>L'arbitro può creare personaggi non iscritti (caposala, direttore sanitario...): si comprano come gli altri e le loro azioni le dichiara chiunque.</li><li>Nella fase d'asta ogni personaggio va a una sola squadra, a chi offre di più, al prezzo pagato.</li><li>Ogni voce vale al massimo 2 volte a settimana per lo stesso personaggio.</li><li>Si gioca a settimane, dal lunedì alla domenica: conta la graduatoria settimanale, e c'è anche il totale di stagione.</li></ul>
-      <h3>Il bestiario</h3>${Object.values(CATEGORIE).map(K => `<p class="small"><b>${esc(K.nome)}</b> (${K.quota} crediti)<br>${schedaCat(K)}</p>`).join('')}</div></div>`;
+      <div class="card"><h3>Squadre</h3><ul><li>${L.nAvatar} avatar e ${L.nIscritti} giocatori iscritti. Nessuno può scegliere se stesso.</li><li>Gli avatar si comprano all'asta della settimana, partendo dal listino. Ognuno sta in una sola squadra.</li><li>Gli iscritti costano ${L.prezzo} crediti ciascuno e possono stare in più squadre. Chi esce non viene rimborsato.</li><li>Durante l'asta puoi vendere i tuoi avatar: i crediti vanno a te.</li><li>Un personaggio fa punti per te solo da quando entra in squadra. Il capitano vale doppio.</li><li>Ogni voce vale al massimo 2 volte a settimana per lo stesso personaggio.</li></ul>
+      <h3>Crediti e vittoria</h3><ul><li>Si parte con ${L.iniziali} crediti e ogni lunedì ne arrivano altri ${L.creditiSett}.</li><li>A fine settimana la graduatoria assegna ${L.premi.join(', ')} crediti ai primi ${L.premi.length} con punti positivi e ${L.partecipazione} agli altri. Serve almeno un avatar in squadra.</li><li>Il campionato dura ${L.durata} settimane. Vince chi alla fine ha più crediti rimasti.</li></ul>
+      <h3>Il bestiario</h3>${Object.values(CATEGORIE).map(K => `<p class="small"><b>${esc(K.nome)}</b>${K.valore ? ` (avatar da ${K.valore} crediti)` : ''}<br>${schedaCat(K)}</p>`).join('')}</div></div>`;
   },
 
   profilo() {
@@ -438,63 +536,79 @@ const VISTE = {
       <label for="sopr">Soprannome</label><input id="sopr" maxlength="40" value="${esc(m.soprannome)}">
       <label for="torm">Tormentone</label><input id="torm" maxlength="80" value="${esc(m.tormentone)}">
       ${campiAvatar(m.avatar)}
-      <p class="small">${schedaCat(cat(m))}</p><p class="small muted">Categoria e crediti li decide l'arbitro.</p>
+      <p class="small">${schedaCat(cat(m))}</p><p class="small muted">La categoria la decide l'arbitro.</p>
       <div class="row" style="margin-top:14px"><button data-act="salvaProfilo">Salva profilo</button></div></div>
       <div class="card"><h3>Avvisi</h3><p>Gli avvisi compaiono quando l'app è aperta, anche in una scheda in secondo piano. Attiva le notifiche del browser per vederli anche fuori dalla scheda.</p><p class="small muted">Stato: ${esc(notif)}</p><button class="sec" data-act="notifiche">Attiva notifiche</button></div></div>`;
   },
 
   arbitro() {
-    const L = S.lega, mancanti = VOCI.filter(v => !S.voci.some(x => x.id === v[0])).length;
-    const avviso = S.regoleVecchie ? `<p class="warn">Le regole del database su Firebase sono ancora quelle vecchie: personaggi e asta non funzionano finché non pubblichi quelle nuove (Firestore, scheda Regole).</p>` : '';
-    const riga = (u, coll) => `<tr><td>${esc(u.nome)}</td><td><select data-u="${esc(u.id)}" data-c="${coll}" data-f="categoria">${opzioni(Object.entries(CATEGORIE).map(([k, c]) => [k, c.nome]), u.categoria)}</select></td><td><input data-u="${esc(u.id)}" data-c="${coll}" data-f="quota" type="number" min="1" value="${u.quota}" style="width:80px"></td>${coll === 'personaggi' ? `<td><button class="ghost" data-act="togliPers" data-id="${esc(u.id)}">Elimina</button></td>` : '<td></td>'}</tr>`;
-    return `<h2>Pannello dell'arbitro</h2>${avviso}<div class="two"><div>
-      <div class="card"><h3>Iscritti e arbitri</h3><p class="small muted">Puoi nominare arbitro qualsiasi iscritto. Gli arbitri hanno gli stessi poteri: impostazioni, voci, personaggi, asta ed esiti contestati.</p>
+    const L = cfg(), cose = daCaricare();
+    const catSel = (u, coll) => `<select aria-label="Categoria di ${esc(u.nome)}" data-u="${esc(u.id)}" data-c="${coll}" data-f="categoria">${opzioni(Object.entries(CATEGORIE).filter(([k, c]) => coll === 'personaggi' || !c.solo || k === u.categoria).map(([k, c]) => [k, c.nome]), u.categoria)}</select>`;
+    const rigaA = u => `<tr><td>${esc(u.nome)}</td><td>${catSel(u, 'personaggi')}</td><td><input aria-label="Prezzo di ${esc(u.nome)}" data-u="${esc(u.id)}" data-c="personaggi" data-f="quota" type="number" min="1" value="${u.quota}" style="width:80px"></td><td>${u.ritirato ? `<button class="ghost" data-act="ritiraAvatar" data-id="${esc(u.id)}" data-v="0">Rimetti</button>` : proprietario(u.id) || inVendita(u.id) ? '<span class="small muted">in gioco</span>' : `<button class="ghost" data-act="ritiraAvatar" data-id="${esc(u.id)}" data-v="1">Ritira</button>`}</td></tr>`;
+    return `<h2>Pannello dell'arbitro</h2>${avvisoRegole()}${cose.tot ? `<div class="card" style="margin-bottom:16px"><h3>Avatar pronti e nuove azioni</h3><p class="small muted">Da caricare: ${cose.avatar.length} avatar, ${cose.voci.length} azioni, ${cose.prezzi.length} prezzi da aggiornare. Quello che hai già creato resta.</p><button data-act="caricaTutto">Carica tutto</button></div>` : ''}<div class="two"><div>
+      <div class="card"><h3>Iscritti e arbitri</h3><p class="small muted">Puoi nominare arbitro qualsiasi iscritto. Gli arbitri hanno gli stessi poteri: impostazioni, voci, avatar, asta ed esiti contestati.</p>
       ${S.utenti.map(u => { const on = L.arbitri.includes(u.id); return `<div class="linea"><div class="pc">${avatar(u, 40)}<div><b>${esc(nomeU(u))}</b>${u.id === S.user.uid ? ' <span class="small muted">(tu)</span>' : ''}<div class="small muted">${esc(cat(u).nome)}</div></div></div>${on ? `<span class="row" style="gap:6px"><span class="tag b">Arbitro</span><button class="ghost" data-act="arbitro" data-id="${esc(u.id)}" data-v="0" ${L.arbitri.length < 2 ? 'disabled title="Serve almeno un arbitro"' : ''}>Togli</button></span>` : `<button class="sec" data-act="arbitro" data-id="${esc(u.id)}" data-v="1">Nomina arbitro</button>`}</div>`; }).join('')}</div>
       <div class="card" style="margin-top:16px"><h3>Regole di gioco</h3>
       <label for="iNome">Nome della lega</label><input id="iNome" maxlength="40" value="${esc(L.nome)}">
       <div class="av-opts"><div><label for="iConf">Conferme per validare</label><input id="iConf" type="number" min="1" value="${L.conferme}"></div>
       <div><label for="iRif">Rifiuti per respingere</label><input id="iRif" type="number" min="1" value="${L.rifiuti}"></div>
       <div><label for="iScad">Scadenza (ore)</label><input id="iScad" type="number" min="1" value="${L.scadenzaOre}"></div>
-      <div><label for="iBudget">Budget squadra</label><input id="iBudget" type="number" min="10" value="${L.budget}"></div>
-      <div><label for="iRosa">Giocatori per squadra</label><input id="iRosa" type="number" min="1" value="${L.rosa}"></div></div>
-      <div class="row" style="margin-top:14px"><button data-act="salvaImp">Salva</button></div>
-      <h3 style="margin-top:20px">Fase d'asta</h3><p class="small muted">${asta() ? 'Attiva: le squadre si compongono solo con i personaggi vinti all\'asta.' : 'Non attiva: ognuno sceglie la squadra dal listino, a prezzo fisso.'} Le squadre già salvate restano valide finché il proprietario non le cambia.</p>
-      <div class="row"><button class="${asta() ? 'sec' : ''}" data-act="faseAsta" data-v="${asta() ? 0 : 1}">${asta() ? 'Chiudi la fase d\'asta' : 'Apri la fase d\'asta'}</button>${asta() ? '<a href="#asta"><button class="ghost">Vai all\'asta</button></a>' : ''}</div>
-      ${mancanti ? `<h3 style="margin-top:20px">Voci nuove del regolamento</h3><p class="small muted">Ci sono ${mancanti} voci nuove (per esempio quelle della Direzione sanitaria).</p><button class="sec" data-act="caricaVoci">Aggiungile</button>` : ''}
+      <div><label for="iDurata">Durata (settimane)</label><input id="iDurata" type="number" min="1" value="${L.durata}"></div>
+      <div><label for="iIniz">Crediti iniziali</label><input id="iIniz" type="number" min="0" value="${L.iniziali}"></div>
+      <div><label for="iSett">Crediti ogni settimana</label><input id="iSett" type="number" min="0" value="${L.creditiSett}"></div>
+      <div><label for="iPremi">Premi ai primi</label><input id="iPremi" value="${esc(L.premi.join(', '))}"></div>
+      <div><label for="iPart">Premio agli altri</label><input id="iPart" type="number" min="0" value="${L.partecipazione}"></div>
+      <div><label for="iPrezzo">Prezzo di un iscritto</label><input id="iPrezzo" type="number" min="0" value="${L.prezzo}"></div>
+      <div><label for="iNA">Avatar per squadra</label><input id="iNA" type="number" min="1" value="${L.nAvatar}"></div>
+      <div><label for="iNI">Iscritti per squadra</label><input id="iNI" type="number" min="0" value="${L.nIscritti}"></div></div>
+      <p class="small muted">Se cambi crediti iniziali, settimanali o premi, i saldi di tutti si ricalcolano dall'inizio del campionato.</p>
+      <div class="row" style="margin-top:14px"><button data-act="salvaImp">Salva</button><a href="#asta">Vai all'asta</a></div>
       <p class="small muted" style="margin-top:20px">La settimana di gioco cambia da sola ogni lunedì. Siamo alla settimana ${settimana()}.</p></div></div>
-      <div><div class="card"><h3>Crea un personaggio</h3><p class="small muted">Colleghi che non giocano ma fanno parte del reparto: caposala, direttore sanitario, primario... Sono super partes: entrano nel listino, si possono comprare, e le loro azioni le osserva e dichiara chiunque, con il voto di tutti. Non giocano e non si sono iscritti, quindi usa un ruolo o un soprannome, non il nome vero.</p>
-      <label>Figure pronte</label><div class="row" style="gap:6px">${FIGURE.map(([n, c]) => `<button type="button" class="sec" data-act="figura" data-n="${esc(n)}" data-c="${c}" style="min-height:36px">${esc(n.replace(/^(Il|La) /, ''))}</button>`).join('')}</div>
+      <div><div class="card"><h3>Crea un avatar</h3><p class="small muted">Una figura dell'ospedale che non gioca. Tutti la osservano, dichiarano le sue azioni e le votano. Usa un ruolo o un soprannome, mai il nome vero. Le azioni arrivano dalla categoria, e qui sotto puoi aggiungerne altre solo per lei.</p>
       <label for="nome">Nome</label><input id="nome" maxlength="40" placeholder="Es. Il Direttore Sanitario (un ruolo, non un nome vero)">
       <label for="sopr">Soprannome</label><input id="sopr" maxlength="40" placeholder="Es. L'Ispettore">
       <label for="ruolo">Categoria</label><select id="ruolo">${opzioni(Object.entries(CATEGORIE).map(([k, c]) => [k, c.nome]), 'direzione')}</select>
       <div id="catInfo" class="small muted" style="margin-top:6px"></div>
-      <label for="pQuota">Crediti</label><input id="pQuota" type="number" min="1" placeholder="Vuoto = quelli della categoria">
+      <label for="pQuota">Prezzo di listino</label><input id="pQuota" type="number" min="1" placeholder="Vuoto = quello della categoria">
       <label for="torm">Tormentone</label><input id="torm" maxlength="80" placeholder="Es. Ne parliamo in riunione">
       <div class="prev"><span id="avPrev"></span></div>${campiAvatar({ cap: 3, colCap: 4, acc: 2 })}
-      <div class="row" style="margin-top:14px"><button data-act="creaPers">Crea personaggio</button></div></div>
-      <div class="card" style="margin-top:16px"><h3>Listino: categoria e crediti</h3><div class="scroll"><table><thead><tr><th>Nome</th><th>Categoria</th><th>Crediti</th><th></th></tr></thead><tbody>${S.utenti.map(u => riga(u, 'utenti')).join('')}${S.pers.map(u => riga(u, 'personaggi')).join('')}</tbody></table></div></div>
+      <div class="row" style="margin-top:14px"><button data-act="creaPers">Crea avatar</button></div></div>
+      <div class="card" style="margin-top:16px"><h3>Listino degli avatar</h3><div class="scroll"><table><thead><tr><th>Nome</th><th>Categoria</th><th>Prezzo</th><th></th></tr></thead><tbody>${[...S.pers].sort((a, b) => b.quota - a.quota).map(rigaA).join('')}</tbody></table></div>
+      <h3 style="margin-top:20px">Categorie degli iscritti</h3><div class="scroll"><table><tbody>${S.utenti.map(u => `<tr><td>${esc(u.nome)}</td><td>${catSel(u, 'utenti')}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="card" style="margin-top:16px"><h3>Aggiungi una voce</h3><label for="nvTesto">Descrizione</label><input id="nvTesto" maxlength="100">
-      <div class="av-opts"><div><label for="nvTipo">Tipo</label><select id="nvTipo"><option value="b">Bonus</option><option value="m">Malus</option></select></div><div><label for="nvPunti">Punti</label><input id="nvPunti" type="number" min="1" max="50" value="5"></div><div><label for="nvArea">Area</label><select id="nvArea">${opzioni(Object.entries(AREE), 'reparto')}</select></div><div><label for="nvCat">Per chi</label><select id="nvCat">${opzioni([['', 'Tutti'], ...Object.entries(CATEGORIE).map(([k, c]) => [k, c.nome])], '')}</select></div></div>
+      <div class="av-opts"><div><label for="nvTipo">Tipo</label><select id="nvTipo"><option value="b">Bonus</option><option value="m">Malus</option></select></div><div><label for="nvPunti">Punti</label><input id="nvPunti" type="number" min="1" max="50" value="5"></div><div><label for="nvArea">Area</label><select id="nvArea">${opzioni(Object.entries(AREE), 'reparto')}</select></div><div><label for="nvCat">Per chi</label><select id="nvCat">${opzioni([['', 'Tutti']], '')}<optgroup label="Solo un avatar">${opzioni(avatarAttivi().map(u => [u.id, u.nome]), '')}</optgroup><optgroup label="Una categoria">${opzioni(Object.entries(CATEGORIE).map(([k, c]) => [k, c.nome]), '')}</optgroup></select></div></div>
       <div class="row" style="margin-top:10px"><button class="sec" data-act="nuovaVoce">Aggiungi</button></div>
-      <h3 style="margin-top:24px">Voci attive</h3>${S.voci.filter(v => v.attiva !== false).sort((a, b) => b.punti - a.punti).map(v => `<div class="ev" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(v.testo)}${v.cat ? ` <small class="muted">· ${esc(CATEGORIE[v.cat]?.nome)}</small>` : ''}</span><span class="pts" style="color:${v.punti < 0 ? 'var(--red)' : 'var(--ok)'}">${esc(sgn(v.punti))}</span><button class="ghost" data-act="togliVoce" data-id="${esc(v.id)}">Togli</button></div>`).join('')}</div></div></div>`;
+      <h3 style="margin-top:24px">Voci attive</h3>${S.voci.filter(v => v.attiva !== false).sort((a, b) => b.punti - a.punti).map(v => `<div class="ev" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(v.testo)}${v.cat ? ` <small class="muted">· ${esc(CATEGORIE[v.cat]?.nome || U(v.cat)?.nome || '')}</small>` : ''}</span><span class="pts" style="color:${v.punti < 0 ? 'var(--red)' : 'var(--ok)'}">${esc(sgn(v.punti))}</span><button class="ghost" data-act="togliVoce" data-id="${esc(v.id)}">Togli</button></div>`).join('')}</div></div></div>`;
   },
 };
 
+// Iscritti scelti ma non ancora pagati: chi era già in formazione non si ripaga.
+function daPagare() {
+  const f = formazione(S.user.uid, settimana()), pagati = f?.r.dal ? f.r.membri : [];
+  return ui.rosa.filter(id => !pagati.includes(id));
+}
 function erroriSquadra() {
-  const L = S.lega, scelti = ui.rosa.map(U).filter(Boolean), spesa = scelti.reduce((a, u) => a + prezzo(u.id), 0), err = [];
+  const L = cfg(), err = [], costo = daPagare().length * L.prezzo;
   if (ui.rosa.includes(S.user.uid)) err.push('Non puoi mettere in squadra te stesso.');
-  if (scelti.length !== L.rosa) err.push(`Servono ${L.rosa} giocatori (ora ${scelti.length}).`);
-  if (spesa > L.budget) err.push(`Budget sforato: ${spesa} su ${L.budget}.`);
-  if (scelti.filter(u => u.categoria === 'primario').length > 1) err.push('Massimo 1 Primario.');
-  const perCat = {}; for (const u of scelti) perCat[u.categoria] = (perCat[u.categoria] || 0) + 1;
-  if (Object.values(perCat).some(n => n > 2)) err.push('Massimo 2 personaggi della stessa categoria.');
-  if (!ui.cap) err.push('Scegli il capitano con la stella.');
+  if (ui.rosa.length > L.nIscritti) err.push(`Al massimo ${L.nIscritti} giocatori iscritti.`);
+  if (costo && costo > offertaMax(S.user.uid)) err.push('I crediti non bastano.');
+  if (!ui.rosa.includes(ui.cap) && !mieiAvatar(S.user.uid).some(a => a.id === ui.cap)) err.push('Scegli il capitano con la stella.');
   return err;
+}
+const avvisoRegole = () => S.regoleVecchie && arbitro() ? '<p class="warn">Su Firebase ci sono ancora le regole vecchie: avatar, aste e vendite non funzionano finché non pubblichi quelle nuove (Firestore, scheda Regole). Poi ricarica la pagina.</p>' : '';
+// Cosa manca nel database rispetto agli avatar e alle azioni pronte.
+const VECCHI_PREZZI = { primario: 45, direzione: 40, coord: 28, bedmanager: 30, primarioext: 35, parcheggiatore: 60 };
+function daCaricare() {
+  const voci = VOCI.filter(v => !S.voci.some(x => x.id === v[0]));
+  const avatar = AVATAR.filter(([k, , , c]) => !S.pers.some(p => p.id === 'av-' + k || p.categoria === c));
+  const prezzi = S.pers.filter(p => VECCHI_PREZZI[p.categoria] === p.quota);
+  return { voci, avatar, prezzi, tot: voci.length + avatar.length + prezzi.length };
 }
 
 /* ---------------- render e navigazione ---------------- */
 const TABS = ['classifica', 'validare', 'dichiara', 'squadra', 'asta', 'giocatori', 'sfotto', 'regole', 'profilo', 'arbitro'];
 function render() {
+  memo.clear();
   $('lega').textContent = S.lega?.nome || 'FantaHospital';
   const dentro = !!(S.user && me() && S.lega);
   $('nav').hidden = !dentro; $('gpill').hidden = !dentro;
@@ -505,9 +619,7 @@ function render() {
   $('gpill').textContent = 'Settimana ' + settimana();
   $('meBox').innerHTML = `${esc(me().nome)} <button data-act="esci">Esci</button>`;
   $('navArb').hidden = !arbitro();
-  const aperta = S.aste.some(a => a.stato === 'aperta');
-  if ($('navAsta')) $('navAsta').hidden = !(asta() || arbitro() || aperta);
-  $('navAsta')?.classList.toggle('live', aperta);
+  $('navAsta')?.classList.toggle('live', asteAperte().length > 0);
   const n = daValidare().filter(d => !S.mieiVoti[d.id]).length;
   $('badge').hidden = !n; $('badge').textContent = n;
   const h = location.hash.slice(1);
@@ -523,7 +635,7 @@ function aggiornaAnteprima() {
   const p = $('avPrev'); if (!p || !$('aRar')) return;
   const c = $('ruolo')?.value || me()?.categoria || 'medico';
   p.innerHTML = avatar({ categoria: c, avatar: leggiAvatar() }, 88);
-  if ($('catInfo')) $('catInfo').innerHTML = `${CATEGORIE[c].quota} crediti.<br>` + schedaCat(CATEGORIE[c]);
+  if ($('catInfo')) $('catInfo').innerHTML = ($('pQuota') ? `Listino ${valoreDi(c)} crediti.<br>` : '') + schedaCat(CATEGORIE[c]);
 }
 addEventListener('hashchange', () => { ui.rosa = null; ui.sNome = ui.sMotto = undefined; render(); scrollTo(0, 0); });
 document.addEventListener('input', e => {
@@ -536,7 +648,7 @@ document.addEventListener('change', async e => {
   if (!el.dataset.u) return;
   try {
     const categoria = el.dataset.f === 'categoria' ? el.value : U(el.dataset.u).categoria;
-    const quota = el.dataset.f === 'quota' ? Math.max(1, +el.value || 1) : CATEGORIE[categoria].quota;
+    const quota = el.dataset.f === 'quota' ? Math.max(1, +el.value || 1) : el.dataset.c === 'personaggi' ? valoreDi(categoria) : CATEGORIE[categoria].quota;
     await updateDoc(doc(db, el.dataset.c || 'utenti', el.dataset.u), { categoria, quota });
     toast('Aggiornato');
   } catch (err) { errore(err); render(); }
@@ -590,20 +702,30 @@ const AZIONI = {
   rosa: b => { const id = b.dataset.id; if (ui.rosa.includes(id)) { ui.rosa = ui.rosa.filter(x => x !== id); if (ui.cap === id) ui.cap = null; } else ui.rosa.push(id); render(); },
   cap: b => { ui.cap = b.dataset.id; render(); },
   salvaSquadra: async () => {
-    const err = erroriSquadra(), nome = $('sNome').value.trim();
+    memo.clear();
+    const err = erroriSquadra(), nome = $('sNome').value.trim(), w = settimana(), io = S.user.uid, nuovi = daPagare(), costo = nuovi.length * cfg().prezzo;
+    if (finita()) return toast('Il campionato è finito');
     if (!nome) return toast('Dai un nome alla squadra');
     if (err.length) return toast(err.join(' '));
+    if (costo && !confirm(`Paghi ${costo} crediti per ${nuovi.map(id => U(id)?.nome).join(', ')}. Non si rimborsano. Confermi?`)) return;
     try {
-      const mia = S.squadre.find(s => s.id === S.user.uid);
-      const storico = { ...(mia?.storico || {}), [settimana()]: { membri: ui.rosa, capitano: ui.cap } };
-      await setDoc(doc(db, 'squadre', S.user.uid), { nome, motto: $('sMotto').value.trim(), membri: ui.rosa, capitano: ui.cap, storico, aggiornato: serverTimestamp() }); document.activeElement.blur(); toast('Squadra salvata'); ui.rosa = null; ui.sNome = ui.sMotto = undefined; render(); } catch (e) { errore(e); }
+      const mia = S.squadre.find(s => s.id === io), f = formazione(io, w), r = f?.r, ora = Date.now();
+      // Chi c'era già continua a contare da quando era entrato, gli altri da adesso.
+      const dal = Object.fromEntries(ui.rosa.map(id => [id, r?.membri.includes(id) ? r.dal?.[id] || 0 : ora]));
+      const membri = [...ui.rosa, ...mieiAvatar(io).map(a => a.id)];
+      const riga = { membri, capitano: ui.cap, dal, capDal: r?.capitano === ui.cap ? r.capDal || 0 : ora, speso: (mia?.storico?.[w]?.speso || 0) + costo };
+      await setDoc(doc(db, 'squadre', io), { nome, motto: $('sMotto').value.trim(), membri, capitano: ui.cap, storico: { ...(mia?.storico || {}), [w]: riga }, aggiornato: serverTimestamp() });
+      document.activeElement.blur(); toast('Squadra salvata'); ui.rosa = null; ui.sNome = ui.sMotto = undefined; render();
+    } catch (e) { errore(e); }
   },
   salvaProfilo: async () => { try { const p = datiProfilo(); if (!p.nome) return toast('Il nome è obbligatorio'); await updateDoc(doc(db, 'utenti', S.user.uid), p); document.activeElement.blur(); toast('Profilo salvato'); } catch (err) { errore(err); } },
   notifiche: async () => { if (!('Notification' in window)) return toast('Su questo telefono le notifiche del browser non sono disponibili'); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Notifiche attivate' : 'Notifiche non attivate'); render(); },
-  copiaFeed: async () => { const g = settimana(); const txt = `${S.lega.nome}, settimana ${g}\n\n` + titoli(g).map(([t, id, x]) => `${t}: ${U(id)?.nome}. ${x}`).join('\n') + '\n\n' + classifica(g).map((s, i) => `${i + 1}. ${s.nome}: ${fmt(s.sett)} pt (stagione ${fmt(s.stagione)})`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('Copiato: incollalo nel gruppo'); } catch { toast('Copia non riuscita'); } },
+  copiaFeed: async () => { const g = settimana(); const txt = `${S.lega.nome}, settimana ${g}\n\n` + titoli(g).map(([t, id, x]) => `${t}: ${U(id)?.nome}. ${x}`).join('\n') + '\n\n' + classifica(g).map((s, i) => `${i + 1}. ${s.nome}: ${fmt(s.sett)} pt (${s.crediti} crediti)`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('Copiato: incollalo nel gruppo'); } catch { toast('Copia non riuscita'); } },
   salvaImp: async () => {
-    const n = (id, min) => Math.max(min, parseInt($(id).value, 10) || min);
-    try { await updateDoc(doc(db, 'config/lega'), { nome: $('iNome').value.trim() || 'FantaHospital', conferme: n('iConf', 1), rifiuti: n('iRif', 1), scadenzaOre: n('iScad', 1), budget: n('iBudget', 10), rosa: n('iRosa', 1) }); document.activeElement.blur(); toast('Impostazioni salvate'); } catch (err) { errore(err); }
+    const n = (id, min) => { const v = parseInt($(id).value, 10); return Math.max(min, Number.isFinite(v) ? v : min); };
+    const premi = $('iPremi').value.split(/[^\d]+/).filter(Boolean).map(Number);
+    if (!premi.length) return toast('Scrivi almeno un premio, per esempio 150, 100, 70');
+    try { await updateDoc(doc(db, 'config/lega'), { nome: $('iNome').value.trim() || 'FantaHospital', conferme: n('iConf', 1), rifiuti: n('iRif', 1), scadenzaOre: n('iScad', 1), durata: n('iDurata', 1), iniziali: n('iIniz', 0), creditiSett: n('iSett', 0), premi, partecipazione: n('iPart', 0), prezzo: n('iPrezzo', 0), nAvatar: n('iNA', 1), nIscritti: n('iNI', 0) }); document.activeElement.blur(); toast('Impostazioni salvate'); } catch (err) { errore(err); }
   },
   nuovaVoce: async () => {
     const testo = $('nvTesto').value.trim(), tipo = $('nvTipo').value, p = Math.max(1, Math.min(50, Math.abs(parseInt($('nvPunti').value, 10) || 5)));
@@ -617,33 +739,54 @@ const AZIONI = {
     if (b.dataset.id === S.user.uid && b.dataset.v === '0' && !confirm('Vuoi davvero smettere di essere arbitro?')) return;
     try { await updateDoc(doc(db, 'config/lega'), { arbitri: [...arb] }); toast(b.dataset.v === '1' ? `${u?.nome} ora è arbitro` : `${u?.nome} non è più arbitro`); } catch (err) { errore(err); }
   },
-  figura: b => { $('nome').value = b.dataset.n; $('ruolo').value = b.dataset.c; $('pQuota').value = ''; aggiornaAnteprima(); },
   creaPers: async () => {
     const p = datiProfilo(), categoria = $('ruolo').value, q = parseInt($('pQuota').value, 10);
     if (!p.nome) return toast('Scrivi il nome del personaggio');
     try {
-      await addDoc(collection(db, 'personaggi'), { ...p, categoria, quota: q > 0 ? q : CATEGORIE[categoria].quota, creatoDa: S.user.uid, creato: serverTimestamp() });
+      await addDoc(collection(db, 'personaggi'), { ...p, categoria, quota: q > 0 ? q : valoreDi(categoria), creatoDa: S.user.uid, creato: serverTimestamp() });
       document.activeElement.blur(); toast(`${p.nome} è entrato nel listino`); $('nome').value = $('sopr').value = $('torm').value = $('pQuota').value = '';
     } catch (err) { errore(err); }
   },
-  togliPers: async b => {
-    const u = U(b.dataset.id);
-    if (!confirm(`Eliminare ${u?.nome}? Le azioni già validate restano nello storico ma non avranno più un nome.`)) return;
-    try { await deleteDoc(doc(db, 'personaggi', b.dataset.id)); toast('Personaggio eliminato'); } catch (err) { errore(err); }
-  },
-  caricaVoci: async () => {
+  ritiraAvatar: async b => { try { await updateDoc(doc(db, 'personaggi', b.dataset.id), { ritirato: b.dataset.v === '1' }); toast(b.dataset.v === '1' ? 'Avatar ritirato' : 'Avatar di nuovo in gioco'); } catch (err) { errore(err); } },
+  caricaTutto: async () => {
+    const { voci, avatar, prezzi } = daCaricare();
     try {
       const b = writeBatch(db);
-      for (const [codice, tipo, area, testo, punti, tag, c] of VOCI) if (!S.voci.some(v => v.id === codice)) b.set(doc(db, 'voci', codice), { tipo, area, testo, punti: tipo === 'b' ? punti : -punti, tag, cat: c, attiva: true });
-      await b.commit(); toast('Voci aggiunte');
+      for (const [codice, tipo, area, testo, punti, tag, c] of voci) b.set(doc(db, 'voci', codice), { tipo, area, testo, punti: tipo === 'b' ? punti : -punti, tag, cat: c, attiva: true });
+      for (const [k, nome, soprannome, categoria, tormentone, av] of avatar) b.set(doc(db, 'personaggi', 'av-' + k), { nome, soprannome, categoria, tormentone, avatar: av, quota: valoreDi(categoria), creatoDa: S.user.uid, creato: serverTimestamp() });
+      for (const p of prezzi) b.update(doc(db, 'personaggi', p.id), { quota: valoreDi(p.categoria) });
+      await b.commit(); toast('Avatar e azioni caricati');
     } catch (err) { errore(err); }
   },
-  faseAsta: async b => { try { await updateDoc(doc(db, 'config/lega'), { asta: b.dataset.v === '1' }); toast(b.dataset.v === '1' ? "Fase d'asta aperta" : "Fase d'asta chiusa"); } catch (err) { errore(err); } },
+  apriSettimana: async () => {
+    memo.clear();
+    const liberi = avatarAttivi().filter(p => !proprietario(p.id) && !inVendita(p.id)), scade = Timestamp.fromMillis(Date.now() + $('asSett').value * 1000);
+    if (!avatarAttivi().length) return toast('Prima carica gli avatar dal pannello Arbitro');
+    try {
+      // A gruppi di 10: le regole di Firestore ammettono al massimo 20 letture di controllo per ogni scrittura di gruppo.
+      for (let i = 0; i < liberi.length; i += 10) {
+        const b = writeBatch(db);
+        for (const p of liberi.slice(i, i + 10)) b.set(doc(collection(db, 'aste')), nuovaAsta(p.id, p.quota, scade));
+        await b.commit();
+      }
+      await updateDoc(doc(db, 'config/lega'), { astaFine: scade }); toast("L'asta della settimana è aperta!");
+    } catch (err) { errore(err); }
+  },
   apriAsta: async () => {
-    const pid = $('asPers').value, base = Math.max(1, parseInt($('asBase').value, 10) || 1), dur = +$('asDur').value;
-    if (!pid) return toast('Scegli un personaggio');
-    if (S.aste.some(a => a.personaggio === pid && ['aperta', 'assegnata'].includes(a.stato))) return toast("Questo personaggio è già stato assegnato o è all'asta");
-    try { await addDoc(collection(db, 'aste'), { personaggio: pid, base, offerta: base, offerente: '', vincitore: '', stato: 'aperta', scade: Timestamp.fromMillis(Date.now() + dur * 1000), creato: serverTimestamp() }); toast(`${U(pid)?.nome} è all'asta!`); } catch (err) { errore(err); }
+    memo.clear();
+    const pid = $('asPers').value, p = U(pid), base = parseInt($('asBase').value, 10) || p?.quota;
+    if (!p) return toast('Scegli un avatar');
+    if (proprietario(pid) || inVendita(pid)) return toast("Questo avatar ha già un proprietario o è all'asta");
+    try { await addDoc(collection(db, 'aste'), nuovaAsta(pid, Math.max(1, base), Timestamp.fromMillis(Date.now() + $('asDur').value * 1000))); toast(`${p.nome} è all'asta!`); } catch (err) { errore(err); }
+  },
+  vendi: async b => {
+    memo.clear();
+    const pid = b.dataset.id, p = possesso(pid);
+    if (!astaAperta()) return toast("Si vende solo mentre è aperta l'asta della settimana");
+    if (p?.uid !== S.user.uid || inVendita(pid)) return toast('Questo avatar non si può vendere adesso');
+    const base = parseInt(prompt(`Prezzo minimo per ${U(pid)?.nome}? Lo hai pagato ${p.prezzo} crediti.`, p.prezzo), 10);
+    if (!(base > 0)) return;
+    try { await addDoc(collection(db, 'aste'), nuovaAsta(pid, base, cfg().astaFine, S.user.uid, p.id)); toast('Messo in vendita'); } catch (err) { errore(err); }
   },
   rilancia: b => rilancia(b.dataset.id, +b.dataset.v),
   offri: b => rilancia(b.dataset.id, parseInt($('off_' + b.dataset.id).value, 10)),
@@ -652,7 +795,7 @@ const AZIONI = {
     if (b.dataset.v === 'annullata' && !confirm('Annullare questa asta?')) return;
     try { await updateDoc(doc(db, 'aste', a.id), { stato: b.dataset.v, vincitore: b.dataset.v === 'assegnata' ? a.offerente : '', chiuso: serverTimestamp() }); toast(b.dataset.v === 'assegnata' ? `Aggiudicato a ${U(a.offerente)?.nome} per ${a.offerta} crediti!` : 'Asta chiusa'); } catch (err) { errore(err); }
   },
-  togliAsta: async b => { if (!confirm("Annullare questa assegnazione? Il personaggio torna libero e i crediti tornano a chi l'aveva vinto.")) return; try { await deleteDoc(doc(db, 'aste', b.dataset.id)); toast('Assegnazione annullata'); } catch (err) { errore(err); } },
+  togliAsta: async b => { if (!confirm("Annullare questa assegnazione? L'avatar torna a chi l'aveva prima e i crediti tornano a chi l'aveva vinto.")) return; try { await deleteDoc(doc(db, 'aste', b.dataset.id)); toast('Assegnazione annullata'); } catch (err) { errore(err); } },
   togliVoce: async b => { try { await updateDoc(doc(db, 'voci', b.dataset.id), { attiva: false }); } catch (err) { errore(err); } },
 };
 document.addEventListener('click', e => {
@@ -666,9 +809,9 @@ document.addEventListener('click', e => {
 setInterval(() => {
   for (const el of document.querySelectorAll('[data-scade]')) {
     const r = Math.ceil((+el.dataset.scade - Date.now()) / 1000);
-    el.textContent = Math.max(0, r) + ' s';
+    el.textContent = fmtTempo(r);
     el.classList.toggle('urg', r <= 10);
-    if (r === 0) render();
+    if (r <= 0) { render(); break; }
   }
 }, 1000);
 

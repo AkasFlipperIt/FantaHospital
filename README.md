@@ -1,6 +1,6 @@
 # FantaHospital
 
-Il fantagioco dell'ospedale: ogni collega entra in gioco come un personaggio del **bestiario** (medici, infermieri, OSS, personale di sala, portantini e altri), con capacità, deficit e un potere speciale. Ognuno crea la sua squadra, si dichiarano le azioni che fanno punti (bonus o malus) e **gli altri giocatori le convalidano o le annullano**. Si gioca a **graduatoria settimanale**, con il totale di stagione accanto.
+Il fantagioco dell'ospedale: ogni collega entra in gioco come un personaggio del **bestiario** (medici, infermieri, OSS, personale di sala, portantini e altri), con capacità, deficit e un potere speciale. Ognuno compone la sua squadra, si dichiarano le azioni che fanno punti (bonus o malus) e **gli altri giocatori le convalidano o le annullano**. Si gioca a **graduatoria settimanale**, con il totale di stagione accanto.
 
 L'app è una pagina web statica (pubblicata gratis con GitHub Pages). Accesso e dati stanno su **Firebase** (piano gratuito Spark), quindi tutti vedono la stessa classifica dal proprio telefono. Non serve nessun server.
 
@@ -9,7 +9,8 @@ Per metterla online segui la [guida passo passo](GUIDA-FIREBASE.md).
 ## Come si gioca
 
 1. **Iscrizione** con email e password: si sceglie la categoria del bestiario e si disegna il proprio personaggio. Il primo iscritto crea la lega e diventa **arbitro**.
-2. **Squadra**: 6 personaggi con 200 crediti, al massimo 1 Primario e 2 della stessa categoria, un capitano che fa punti doppi. Nessuno può mettere in squadra se stesso. Se l'arbitro apre la **fase d'asta**, ogni personaggio va a una sola squadra, a chi offre di più. I cambi valgono dalla settimana in corso e non toccano le settimane passate.
+2. **Squadra**: 3 avatar e 3 giocatori iscritti, con un capitano che fa punti doppi. Nessuno può scegliere se stesso. Gli iscritti costano tutti uguale (20 crediti) e possono stare in più squadre; gli avatar si comprano all'**asta della settimana**, partendo dal prezzo di listino, e ognuno sta in una sola squadra. Durante l'asta si possono anche vendere.
+   **Crediti**: 500 iniziali, 100 ogni settimana e i premi della graduatoria settimanale (150, 100, 70, e 40 agli altri). Dopo 8 settimane vince chi ha più crediti rimasti. L'arbitro può cambiare tutti questi valori dall'app. I crediti non sono salvati: ogni telefono li ricalcola da aste, formazioni e graduatorie.
 3. **Dichiarazione**: chi ha fatto un'azione (o un collega che l'ha vista) la dichiara. Ogni categoria ha azioni sue, più quelle valide per tutti.
 4. **Validazione**: gli altri ricevono subito un avviso con i tasti Valida e Respingi.
    - **2 conferme**: l'azione vale.
@@ -31,7 +32,7 @@ Ogni categoria ha:
   - *tripletta* (10 punti extra con 3 bonus);
   - *rimonta* (una settimana in negativo si dimezza).
 
-Le categorie, le azioni e i loro punti sono in [`voci.js`](voci.js). L'arbitro può aggiungere altre azioni dall'app. L'arbitro può anche creare **personaggi super partes** (primario, direttore sanitario, caposala, bed manager, parcheggiatore abusivo...): non sono iscritti, si comprano come gli altri e le loro azioni passano dallo stesso voto. Usare ruoli o soprannomi, non nomi veri.
+Le categorie, le azioni e i loro punti sono in [`voci.js`](voci.js). L'arbitro può aggiungere altre azioni dall'app. Ci sono 20 **avatar** pronti (`AVATAR` in `voci.js`), figure tipiche dell'ospedale con azioni proprie. L'arbitro li carica con un tocco e può crearne altri. Usare ruoli o soprannomi, mai nomi veri.
 
 ## Sicurezza senza server
 

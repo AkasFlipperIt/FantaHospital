@@ -93,7 +93,7 @@ await t('squadra senza se stessi sì', assertSucceeds(setDoc(doc(C, 'squadre/car
 const pers = (nome, categoria, quota, extra = {}) => ({ nome, soprannome: '', categoria, quota, avatar: {}, tormentone: '', creatoDa: 'anna', creato: serverTimestamp(), ...extra });
 await t('l\'arbitro crea un personaggio', assertSucceeds(setDoc(doc(A, 'personaggi/dirsan'), pers('Direttore Sanitario', 'direzione', 40))));
 await t('un giocatore non crea personaggi', assertFails(setDoc(doc(B, 'personaggi/x'), pers('Finto', 'oss', 16))));
-await t('categoria inventata rifiutata', assertFails(setDoc(doc(A, 'personaggi/y'), pers('Y', 'astronauta', 10))));
+await t('avatar con prezzo non valido rifiutato', assertFails(setDoc(doc(A, 'personaggi/y'), pers('Y', 'oss', 0))));
 await t('un giocatore non cambia i crediti di un personaggio', assertFails(updateDoc(doc(B, 'personaggi/dirsan'), { quota: 1 })));
 await t('l\'arbitro cambia i crediti di un personaggio', assertSucceeds(updateDoc(doc(A, 'personaggi/dirsan'), { quota: 35 })));
 await assertSucceeds(setDoc(doc(A, 'voci/z4'), { tipo: 'm', area: 'reparto', testo: 'Ispezione a sorpresa', punti: -6, tag: 'ispezione', cat: 'direzione', attiva: true }));
@@ -110,28 +110,51 @@ await t('il nuovo arbitro crea un personaggio', assertSucceeds(setDoc(doc(B, 'pe
 await t('non si resta senza arbitri', assertFails(updateDoc(doc(A, 'config/lega'), { arbitri: [] })));
 await assertSucceeds(updateDoc(doc(A, 'config/lega'), { arbitri: ['anna'] }));
 
+// Voce riservata a un solo avatar.
+await assertSucceeds(setDoc(doc(A, 'voci/solo1'), { tipo: 'b', area: 'servizi', testo: 'Solo sua', punti: 7, tag: '', cat: 'caposala', attiva: true }));
+await t('voce di un solo avatar: vale per lui', assertSucceeds(setDoc(doc(B, 'dichiarazioni/s1'), dich('bruno', 'caposala', { voce: 'solo1', punti: 7 }))));
+await t('voce di un solo avatar: non vale per altri', assertFails(setDoc(doc(B, 'dichiarazioni/s2'), dich('bruno', 'dirsan', { voce: 'solo1', punti: 7 }))));
+
+// Crediti spesi in formazione.
+const form = speso => ({ nome: 'Noi', motto: '', membri: ['anna'], capitano: 'anna', storico: { '1': { membri: ['anna'], capitano: 'anna', dal: { anna: 0 }, capDal: 0, speso } }, aggiornato: serverTimestamp() });
+await t('formazione con 40 crediti spesi', assertSucceeds(setDoc(doc(C, 'squadre/carla'), form(40))));
+await t('la spesa non si abbassa', assertFails(setDoc(doc(C, 'squadre/carla'), form(0))));
+await t('non si cancella la propria squadra per riavere i crediti', assertFails(deleteDoc(doc(C, 'squadre/carla'))));
+
 // Asta.
-const asta = (personaggio, extra = {}) => ({ personaggio, base: 1, offerta: 1, offerente: '', vincitore: '', stato: 'aperta', scade: Timestamp.fromMillis(Date.now() + 60e3), creato: serverTimestamp(), ...extra });
-await t('un giocatore non apre aste', assertFails(setDoc(doc(B, 'aste/x'), asta('anna'))));
-await t('l\'arbitro mette all\'asta Carla', assertSucceeds(setDoc(doc(A, 'aste/a1'), asta('carla'))));
-await t('Bruno offre 5', assertSucceeds(updateDoc(doc(B, 'aste/a1'), { offerta: 5, offerente: 'bruno' })));
-await t('offerta più bassa rifiutata', assertFails(updateDoc(doc(D, 'aste/a1'), { offerta: 4, offerente: 'dario' })));
-await t('offerta a nome di altri rifiutata', assertFails(updateDoc(doc(D, 'aste/a1'), { offerta: 9, offerente: 'anna' })));
-await t('Carla non fa offerte su se stessa', assertFails(updateDoc(doc(C, 'aste/a1'), { offerta: 9, offerente: 'carla' })));
-await t('oltre il budget no', assertFails(updateDoc(doc(D, 'aste/a1'), { offerta: 201, offerente: 'dario' })));
-await t('allungare troppo il tempo no', assertFails(updateDoc(doc(D, 'aste/a1'), { offerta: 9, offerente: 'dario', scade: Timestamp.fromMillis(Date.now() + 600e3) })));
-await t('Dario rilancia a 9', assertSucceeds(updateDoc(doc(D, 'aste/a1'), { offerta: 9, offerente: 'dario' })));
+const fra = ms => Timestamp.fromMillis(Date.now() + ms);
+const asta = (personaggio, extra = {}) => ({ personaggio, base: 180, offerta: 180, offerente: '', vincitore: '', stato: 'aperta', scade: fra(60e3), creato: serverTimestamp(), venditore: '', daAsta: '', ...extra });
+await t('un giocatore non apre aste', assertFails(setDoc(doc(B, 'aste/x'), asta('dirsan'))));
+await t('un iscritto non va all\'asta', assertFails(setDoc(doc(A, 'aste/x'), asta('carla'))));
+await t('asta più lunga di 8 giorni no', assertFails(setDoc(doc(A, 'aste/x'), asta('dirsan', { scade: fra(9 * 86400e3) }))));
+await t('l\'arbitro mette all\'asta un avatar', assertSucceeds(setDoc(doc(A, 'aste/a1'), asta('dirsan', { scade: fra(86400e3) }))));
+await t('sotto la base no', assertFails(updateDoc(doc(B, 'aste/a1'), { offerta: 179, offerente: 'bruno' })));
+await t('la prima offerta può essere la base', assertSucceeds(updateDoc(doc(B, 'aste/a1'), { offerta: 180, offerente: 'bruno' })));
+await t('la stessa cifra non basta più', assertFails(updateDoc(doc(D, 'aste/a1'), { offerta: 180, offerente: 'dario' })));
+await t('offerta a nome di altri rifiutata', assertFails(updateDoc(doc(D, 'aste/a1'), { offerta: 190, offerente: 'anna' })));
+await t('allungare troppo il tempo no', assertFails(updateDoc(doc(D, 'aste/a1'), { offerta: 190, offerente: 'dario', scade: fra(2 * 86400e3) })));
+await t('Dario rilancia a 210', assertSucceeds(updateDoc(doc(D, 'aste/a1'), { offerta: 210, offerente: 'dario' })));
 await t('un giocatore non aggiudica prima del tempo', assertFails(updateDoc(doc(B, 'aste/a1'), { stato: 'assegnata', vincitore: 'dario', chiuso: serverTimestamp() })));
 await t('aggiudicare a chi non ha l\'offerta più alta no', assertFails(updateDoc(doc(A, 'aste/a1'), { stato: 'assegnata', vincitore: 'bruno', chiuso: serverTimestamp() })));
+await t('data di chiusura falsa no', assertFails(updateDoc(doc(A, 'aste/a1'), { stato: 'assegnata', vincitore: 'dario', chiuso: Timestamp.fromMillis(0) })));
 await t('l\'arbitro aggiudica a Dario', assertSucceeds(updateDoc(doc(A, 'aste/a1'), { stato: 'assegnata', vincitore: 'dario', chiuso: serverTimestamp() })));
-await t('dopo l\'aggiudicazione non si rilancia', assertFails(updateDoc(doc(B, 'aste/a1'), { offerta: 20, offerente: 'bruno' })));
-await assertSucceeds(setDoc(doc(A, 'aste/a2'), asta('dirsan')));
-await assertSucceeds(updateDoc(doc(B, 'aste/a2'), { offerta: 3, offerente: 'bruno' }));
-await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), 'aste/a2'), { scade: Timestamp.fromMillis(Date.now() - 1000) }); });
-await t('a tempo scaduto non si rilancia', assertFails(updateDoc(doc(D, 'aste/a2'), { offerta: 4, offerente: 'dario' })));
-await t('a tempo scaduto chiunque aggiudica', assertSucceeds(updateDoc(doc(C, 'aste/a2'), { stato: 'assegnata', vincitore: 'bruno', chiuso: serverTimestamp() })));
-await t('un giocatore non annulla un\'asta', assertFails(deleteDoc(doc(B, 'aste/a2'))));
-await t('l\'arbitro annulla un\'assegnazione', assertSucceeds(deleteDoc(doc(A, 'aste/a2'))));
+await t('dopo l\'aggiudicazione non si rilancia', assertFails(updateDoc(doc(B, 'aste/a1'), { offerta: 300, offerente: 'bruno' })));
+
+// Rivendita, solo durante l'asta della settimana.
+const vendita = (chi, extra = {}) => asta('dirsan', { venditore: chi, daAsta: 'a1', base: 100, offerta: 100, ...extra });
+await t('fuori dall\'asta della settimana non si vende', assertFails(setDoc(doc(D, 'aste/v1'), vendita('dario'))));
+await assertSucceeds(updateDoc(doc(A, 'config/lega'), { astaFine: fra(3600e3) }));
+await t('non si vende l\'avatar di un altro', assertFails(setDoc(doc(B, 'aste/v1'), vendita('bruno'))));
+await t('non si vende oltre la fine dell\'asta', assertFails(setDoc(doc(D, 'aste/v1'), vendita('dario', { scade: fra(2 * 3600e3) }))));
+await t('Dario mette in vendita il suo avatar', assertSucceeds(setDoc(doc(D, 'aste/v1'), vendita('dario'))));
+await t('chi vende non fa offerte', assertFails(updateDoc(doc(D, 'aste/v1'), { offerta: 150, offerente: 'dario' })));
+await t('Bruno compra da Dario', assertSucceeds(updateDoc(doc(B, 'aste/v1'), { offerta: 120, offerente: 'bruno' })));
+await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), 'aste/v1'), { scade: fra(-1000) }); });
+await t('a tempo scaduto non si rilancia', assertFails(updateDoc(doc(C, 'aste/v1'), { offerta: 130, offerente: 'carla' })));
+await t('a tempo scaduto Bruno può già rivendere', assertSucceeds(setDoc(doc(B, 'aste/v2'), vendita('bruno', { daAsta: 'v1' }))));
+await t('un giocatore non annulla un\'asta', assertFails(deleteDoc(doc(B, 'aste/v1'))));
+await t('l\'arbitro annulla un\'assegnazione', assertSucceeds(deleteDoc(doc(A, 'aste/v2'))));
+await t('versione delle regole leggibile', assertSucceeds(getDoc(doc(B, 'regole/4'))));
 
 console.log(`\n${ok} prove superate`);
 await env.cleanup();
