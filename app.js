@@ -9,8 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc,
   addDoc, writeBatch, runTransaction, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=6';
-import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=6';
+import { firebaseConfig } from './firebase-config.js?v=7';
+import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=7';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -865,6 +865,25 @@ setInterval(() => {
     if (r <= 0) { render(); break; }
   }
 }, 1000);
+
+// Il telefono può tenere in memoria una pagina vecchia: se online c'è una versione nuova, si ricarica da solo.
+const VERSIONE = new URL(import.meta.url).searchParams.get('v') || '';
+async function controllaVersione() {
+  try {
+    const html = await (await fetch(location.pathname + location.search, { cache: 'reload' })).text();
+    const nuova = html.match(/app\.js\?v=(\d+)/)?.[1];
+    if (!nuova || +nuova <= +VERSIONE || sessionStorage.getItem('aggiornato') === nuova) return;
+    // Mai due ricariche per la stessa versione.
+    sessionStorage.setItem('aggiornato', nuova);
+    location.reload();
+  } catch { /* senza rete si resta sulla versione che c'è */ }
+}
+controllaVersione();
+// Al ritorno sul gioco ricontrolla, tranne dove si potrebbe perdere quello che si sta scrivendo.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !/^#(dichiara|squadra|profilo|arbitro)/.test(location.hash) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) controllaVersione();
+});
+document.body.insertAdjacentHTML('beforeend', `<p class="small muted" style="text-align:center;padding:0 0 24px">Versione ${esc(VERSIONE)}</p>`);
 
 onAuthStateChanged(auth, user => {
   stop.forEach(f => f()); stop = [];
