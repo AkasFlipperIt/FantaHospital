@@ -1,0 +1,17 @@
+{
+  "name": "fantareparto",
+  "version": "0.1.0",
+  "description": "FantaReparto: il fantagioco dei medici con validazione tra colleghi",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "private": true
+}
