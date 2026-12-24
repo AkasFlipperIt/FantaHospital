@@ -3,15 +3,9 @@
 Tempo: circa 15 minuti. Si fa da computer (più comodo) o da iPhone con Safari. Serve un account Google.
 Le voci dei menu di GitHub e Firebase possono cambiare leggermente con gli aggiornamenti.
 
-> **Hai già iniziato con la guida del FantaReparto?** Non devi rifare nulla su Firebase: il nome del progetto Firebase non conta per il gioco. Se vuoi, cambialo in **Impostazioni > Impostazioni progetto > Generali > Nome progetto** e scrivi `FantaHospital`. L'ID del progetto (quello in minuscolo) non si può cambiare, ed è normale. Fai il passo 1 qui sotto, poi riprendi dal punto in cui eri arrivato. Al passo 4 incolla di nuovo le regole.
-
 ## 1. Rinomina il repository GitHub
 
-1. Apri **github.com/AkasFlipperIt/fantareparto**. Su iPhone, in Safari, dal menu **aA** della barra degli indirizzi, tocca **Richiedi sito desktop**.
-2. Tocca **Settings** (in alto, nella barra del repository).
-3. Nel campo **Repository name** scrivi `fantahospital` e tocca **Rename**.
-
-Da qui in avanti il repository è **github.com/AkasFlipperIt/fantahospital**. GitHub reindirizza da solo i vecchi link.
+Già fatto: il repository ora è **github.com/AkasFlipperIt/FantaHospital**. GitHub reindirizza da solo i vecchi link.
 
 ## 2. Crea il progetto Firebase
 
@@ -44,8 +38,7 @@ Il piano gratuito (Spark) non chiede la carta di credito.
 3. Posizione: scegli una località in Europa (per esempio `eur3` o `europe-west8`, Milano). Non si potrà cambiare dopo.
 4. Scegli **Avvia in modalità produzione** e tocca **Crea**.
 5. In una nuova scheda apri questo indirizzo:
-   **https://raw.githubusercontent.com/AkasFlipperIt/fantahospital/main/firestore.rules**
-   (se il repository non è ancora rinominato, usa `fantareparto` al posto di `fantahospital` nell'indirizzo).
+   **https://raw.githubusercontent.com/AkasFlipperIt/FantaHospital/main/firestore.rules**
 6. Seleziona tutto il testo e copialo: da computer **Ctrl+A** e **Ctrl+C** (su Mac **Cmd+A** e **Cmd+C**); da iPhone tieni premuto sul testo, **Seleziona tutto** e poi **Copia**.
 7. Torna su Firebase, in **Firestore**, scheda **Regole**. Cancella tutto il testo che c'è, incolla quello copiato e tocca **Pubblica**.
 
@@ -66,10 +59,10 @@ Il piano gratuito (Spark) non chiede la carta di credito.
 
 ## 7. Pubblica il sito con GitHub Pages
 
-1. Apri **github.com/AkasFlipperIt/fantahospital** (da iPhone sempre con "Richiedi sito desktop") e tocca **Settings**.
+1. Apri **github.com/AkasFlipperIt/FantaHospital** (da iPhone sempre con "Richiedi sito desktop") e tocca **Settings**.
 2. Nel menu a sinistra apri **Pages**.
 3. In **Build and deployment**, Source: **Deploy from a branch**. Branch: **main**, cartella **/ (root)**. Tocca **Save**.
-4. Dopo un paio di minuti il gioco è su **https://akasflipperit.github.io/fantahospital/**.
+4. Dopo un paio di minuti il gioco è su **https://akasflipperit.github.io/FantaHospital/** (con le maiuscole, come il nome del repository).
 
 Se avevi già attivato Pages prima di rinominare il repository, non serve rifarlo: il sito si sposta da solo al nuovo indirizzo.
 
