@@ -9,76 +9,77 @@
 //             'boss'         tutti i bonus valgono doppio (solo il Parcheggiatore abusivo)
 // Le categorie con solo: true sono avatar: figure tipiche dell'ospedale che non giocano, si comprano all'asta.
 // valore: prezzo di listino dell'avatar (base d'asta), in base ai poteri e al posto che occupa in ospedale.
-// quota: serve solo alle regole del database per l'iscrizione; gli iscritti costano tutti uguale.
+// iscritto: prezzo fisso di un giocatore iscritto di quella categoria. L'arbitro può cambiarlo dall'app.
+// quota: serve solo alle regole del database per l'iscrizione, non è un prezzo.
 export const CATEGORIE = {
   primario: {
-    nome: 'Primario', quota: 45, valore: 200, colore: '#1d3f8f', camice: 1,
+    nome: 'Primario', quota: 45, iscritto: 50, valore: 200, colore: '#1d3f8f', camice: 1,
     capacita: { area: 'reparto', nome: 'Carisma', testo: 'I bonus di reparto valgono x1,5' },
     deficit: { tag: 'ritardo', nome: 'Riunionite', testo: 'I malus per ritardo valgono x1,5' },
     potere: { tipo: 'tripletta', nome: 'Parola del Primario', testo: 'Con 3 bonus in settimana, 10 punti extra' },
   },
   chirurgo: {
-    nome: 'Chirurgo/a', quota: 32, colore: '#2a68d4', camice: 0,
+    nome: 'Chirurgo/a', quota: 32, iscritto: 42, colore: '#2a68d4', camice: 0,
     capacita: { area: 'sala', nome: 'Mano ferma', testo: 'I bonus di sala operatoria valgono x1,5' },
     deficit: { tag: 'sfora', nome: 'Ancora cinque minuti', testo: 'I malus per sedute sforate valgono x1,5' },
     potere: { tipo: 'primoDoppio', nome: "Mano d'oro", testo: 'Il primo bonus della settimana vale doppio' },
   },
   anestesista: {
-    nome: 'Anestesista', quota: 30, colore: '#3b4fb8', camice: 0,
+    nome: 'Anestesista', quota: 30, iscritto: 40, colore: '#3b4fb8', camice: 0,
     capacita: { area: 'recovery', nome: 'Risveglio dolce', testo: 'I bonus di recovery valgono x1,5' },
     deficit: { tag: 'cercapersone', nome: 'Introvabile', testo: 'I malus da cercapersone valgono x1,5' },
     potere: { tipo: 'scudo', nome: 'Sonno profondo', testo: 'Il primo malus della settimana non conta' },
   },
   medico: {
-    nome: 'Medico di reparto', quota: 26, colore: '#2f7de0', camice: 1,
+    nome: 'Medico di reparto', quota: 26, iscritto: 36, colore: '#2f7de0', camice: 1,
     capacita: { area: 'consulenze', nome: 'Occhio clinico', testo: 'I bonus di consulenza valgono x1,5' },
     deficit: { tag: 'burocrazia', nome: 'Allergia alle carte', testo: 'I malus da burocrazia valgono x1,5' },
     potere: { tipo: 'tripletta', nome: 'Giro perfetto', testo: 'Con 3 bonus in settimana, 10 punti extra' },
   },
   medicops: {
-    nome: 'Medico di PS', quota: 26, colore: '#c0392b', camice: 0,
+    nome: 'Medico di PS', quota: 26, iscritto: 38, colore: '#c0392b', camice: 0,
     capacita: { area: 'ps', nome: 'Sangue freddo', testo: 'I bonus di pronto soccorso valgono x1,5' },
     deficit: { tag: 'tranquilla', nome: 'Lingua lunga', testo: 'Il malus "stanotte è tranquilla" vale x1,5' },
     potere: { tipo: 'rimonta', nome: 'Pelle dura', testo: 'Se la settimana chiude in negativo, il punteggio si dimezza' },
   },
   spec: {
-    nome: 'Specializzando/a', quota: 12, colore: '#1f9d6b', camice: 1,
+    nome: 'Specializzando/a', quota: 12, iscritto: 22, colore: '#1f9d6b', camice: 1,
     capacita: { tag: 'didattica', nome: 'Spugna', testo: 'I bonus di didattica valgono x1,5' },
     deficit: { area: 'sala', nome: 'Ansia da prima volta', testo: 'I malus di sala operatoria valgono x1,5' },
     potere: { tipo: 'primoDoppio', nome: 'Colpo di genio', testo: 'Il primo bonus della settimana vale doppio' },
   },
   infermiere: {
-    nome: 'Infermiere/a di reparto', quota: 22, colore: '#2c8fd6', camice: 0,
+    nome: 'Infermiere/a di reparto', quota: 22, iscritto: 26, colore: '#2c8fd6', camice: 0,
     capacita: { area: 'assistenza', nome: 'Sesto senso', testo: "I bonus d'assistenza valgono x1,5" },
     deficit: { tag: 'caffe', nome: 'Dipendenza da caffeina', testo: 'I malus da caffè valgono x1,5' },
     potere: { tipo: 'scudo', nome: 'Nervi d\'acciaio', testo: 'Il primo malus della settimana non conta' },
   },
   strumentista: {
-    nome: 'Infermiere/a di sala', quota: 22, colore: '#16a3a0', camice: 0,
+    nome: 'Infermiere/a di sala', quota: 22, iscritto: 28, colore: '#16a3a0', camice: 0,
     capacita: { area: 'sala', nome: 'Ferro giusto', testo: 'I bonus di sala operatoria valgono x1,5' },
     deficit: { tag: 'musica', nome: 'DJ incompreso', testo: 'I malus per la musica di sala valgono x1,5' },
     potere: { tipo: 'tripletta', nome: 'Tavolo perfetto', testo: 'Con 3 bonus in settimana, 10 punti extra' },
   },
   oss: {
-    nome: 'OSS', quota: 16, colore: '#3aa17e', camice: 0,
+    nome: 'OSS', quota: 16, iscritto: 15, colore: '#3aa17e', camice: 0,
     capacita: { tag: 'aiuto', nome: 'Braccia d\'oro', testo: 'I bonus di aiuto ai colleghi valgono x1,5' },
     deficit: { tag: 'pausa', nome: 'Pausa infinita', testo: 'I malus per le pause lunghe valgono x1,5' },
     potere: { tipo: 'scudo', nome: 'Instancabile', testo: 'Il primo malus della settimana non conta' },
   },
   portantino: {
-    nome: 'Portantino/a', quota: 14, colore: '#d98a1f', camice: 0,
+    nome: 'Portantino/a', quota: 14, iscritto: 12, colore: '#d98a1f', camice: 0,
     capacita: { area: 'trasporti', nome: 'Turbo barella', testo: 'I bonus dei trasporti valgono x1,5' },
     deficit: { tag: 'sparito', nome: 'Teletrasporto', testo: 'I malus per sparizioni valgono x1,5' },
     potere: { tipo: 'primoDoppio', nome: 'Scorciatoia segreta', testo: 'Il primo bonus della settimana vale doppio' },
   },
   coord: {
-    nome: 'Coordinatore/trice (caposala)', quota: 28, valore: 150, colore: '#243b63', camice: 0,
+    nome: 'Coordinatore/trice (caposala)', quota: 28, iscritto: 32, valore: 150, colore: '#243b63', camice: 0,
     capacita: { tag: 'turni', nome: 'Tetris dei turni', testo: 'I bonus di organizzazione valgono x1,5' },
     deficit: { tag: 'burocrazia', nome: 'Circolare facile', testo: 'I malus da burocrazia valgono x1,5' },
     potere: { tipo: 'rimonta', nome: 'Diplomazia', testo: 'Se la settimana chiude in negativo, il punteggio si dimezza' },
   },
   stud: {
-    nome: 'Studente/tirocinante', quota: 4, colore: '#9bb7d9', camice: 1,
+    nome: 'Studente/tirocinante', quota: 4, iscritto: 8, colore: '#9bb7d9', camice: 1,
     capacita: { tag: 'didattica', nome: 'Curiosità', testo: 'I bonus di didattica valgono x1,5' },
     deficit: { tag: 'sparito', nome: 'Perso nei corridoi', testo: 'I malus per sparizioni valgono x1,5' },
     potere: { tipo: 'primoDoppio', nome: 'Fortuna del principiante', testo: 'Il primo bonus della settimana vale doppio' },

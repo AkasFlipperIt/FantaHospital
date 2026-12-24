@@ -9,8 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc,
   addDoc, writeBatch, runTransaction, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=5';
-import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=5';
+import { firebaseConfig } from './firebase-config.js?v=6';
+import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=6';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -190,7 +190,12 @@ function puntiSettimana(uid, w, ok = () => true) {
 /* ---------------- economia ----------------
    I crediti non sono salvati da nessuna parte: ogni telefono li ricalcola dagli stessi dati
    (aste chiuse, formazioni, graduatorie), quindi tutti vedono lo stesso saldo. */
-const cfg = () => ({ iniziali: 500, creditiSett: 100, premi: [150, 100, 70], partecipazione: 40, prezzo: 20, nIscritti: 3, nAvatar: 3, durata: 8, astaFine: null, ...S.lega });
+const cfg = () => ({ iniziali: 500, creditiSett: 100, premi: [150, 100, 70], partecipazione: 40, nIscritti: 3, nAvatar: 3, durata: 8, astaFine: null, ...S.lega });
+// Prezzo fisso di un iscritto: dipende dalla categoria. In lega.prezzi ci sono quelli cambiati dall'arbitro.
+const CAT_ISCRITTI = Object.keys(CATEGORIE).filter(k => CATEGORIE[k].iscritto).sort((a, b) => CATEGORIE[b].iscritto - CATEGORIE[a].iscritto);
+const prezzoCat = c => cfg().prezzi?.[c] ?? CATEGORIE[c]?.iscritto ?? 25;
+const prezzoDi = id => prezzoCat(U(id)?.categoria);
+const costoDi = ids => ids.reduce((t, id) => t + prezzoDi(id), 0);
 const valoreDi = c => CATEGORIE[c]?.valore ?? Math.max(60, (CATEGORIE[c]?.quota || 20) * 4);
 const avatarAttivi = () => S.pers.filter(p => !p.ritirato);
 const finita = () => settimana() > cfg().durata;
@@ -466,7 +471,7 @@ const VISTE = {
       ui.rosa = (f?.r.membri || []).filter(id => id !== io && S.utenti.some(u => u.id === id)).slice(0, L.nIscritti);
       ui.cap = f?.capitano ?? null;
     }
-    const av = mieiAvatar(io), nuovi = daPagare(), costo = nuovi.length * L.prezzo, disp = offertaMax(io), c = conto(io);
+    const av = mieiAvatar(io), nuovi = daPagare(), costo = costoDi(nuovi), disp = offertaMax(io), c = conto(io);
     const capOk = ui.cap && (ui.rosa.includes(ui.cap) || av.some(a => a.id === ui.cap)), err = erroriSquadra();
     const stella = id => `<span data-act="cap" data-id="${esc(id)}" role="button" aria-label="Capitano" style="font-size:26px;padding:4px;cursor:pointer;color:${ui.cap === id ? 'var(--gold)' : 'var(--line)'}">★</span>`;
     const lista = S.utenti.filter(u => u.id !== io).sort((a, b) => ui.rosa.includes(b.id) - ui.rosa.includes(a.id) || a.nome.localeCompare(b.nome));
@@ -478,8 +483,8 @@ const VISTE = {
       <div><label for="sMotto">Motto</label><input id="sMotto" maxlength="80" value="${esc(ui.sMotto ?? mia?.motto ?? '')}" placeholder="Es. Mai una guardia tranquilla"></div></div>
       <h3 style="margin-top:18px">Avatar: ${av.length} di ${L.nAvatar}</h3><p class="small muted">Si comprano all'<a href="#asta">asta</a> ed entrano in squadra da soli. La stella sceglie il capitano, che fa punti doppi.</p>
       ${av.map(u => { const v = inVendita(u.id); return `<div class="linea"><div class="pc">${avatar(u, 44)}<div><b>${esc(u.nome)}</b><div class="small muted">pagato ${possesso(u.id).prezzo} cr${v ? ` · in vendita, ${v.offerente ? 'offerta ' + v.offerta : 'base ' + v.base} cr` : ''}</div></div></div><span class="row" style="gap:6px">${!v && astaAperta() && !finita() ? `<button class="sec" data-act="vendi" data-id="${esc(u.id)}">Vendi</button>` : ''}${stella(u.id)}</span></div>`; }).join('') || '<p class="muted">Ancora nessun avatar.</p>'}
-      <h3 style="margin-top:18px">Giocatori iscritti: ${ui.rosa.length} di ${L.nIscritti}</h3><p class="small muted">Costano ${L.prezzo} crediti ciascuno, uguale per tutti, e possono stare in più squadre. Si paga quando entrano, e chi esce non viene rimborsato. Non puoi scegliere te stesso.</p>
-      <div class="pick">${lista.map(u => { const on = ui.rosa.includes(u.id); return `<button type="button" data-act="rosa" data-id="${esc(u.id)}" class="${on ? 'sel' : ''}">${avatar(u, 34)}<span style="flex:1">${esc(u.nome)}<br><small class="muted">${on && !nuovi.includes(u.id) ? 'già pagato' : L.prezzo + ' cr'} · ${esc(cat(u).nome)}</small></span>${on ? stella(u.id) : ''}</button>`; }).join('') || '<p class="muted">Non ci sono ancora altri iscritti.</p>'}</div>
+      <h3 style="margin-top:18px">Giocatori iscritti: ${ui.rosa.length} di ${L.nIscritti}</h3><p class="small muted">Il prezzo dipende dalla categoria. Possono stare in più squadre. Si paga quando entrano, e chi esce non viene rimborsato. Non puoi scegliere te stesso.</p>
+      <div class="pick">${lista.map(u => { const on = ui.rosa.includes(u.id); return `<button type="button" data-act="rosa" data-id="${esc(u.id)}" class="${on ? 'sel' : ''}">${avatar(u, 34)}<span style="flex:1">${esc(u.nome)}<br><small class="muted">${on && !nuovi.includes(u.id) ? 'già pagato' : prezzoDi(u.id) + ' cr'} · ${esc(cat(u).nome)}</small></span>${on ? stella(u.id) : ''}</button>`; }).join('') || '<p class="muted">Non ci sono ancora altri iscritti.</p>'}</div>
       <div class="${err.length || !capOk ? 'warn' : 'okbox'}">${costo ? `Da pagare: ${costo} crediti per ${nuovi.length} ${nuovi.length === 1 ? 'giocatore' : 'giocatori'}.` : 'Niente da pagare.'} Hai ${disp} crediti disponibili. ${esc(err.join(' '))}</div>
       <div class="row" style="margin-top:14px"><button data-act="salvaSquadra" ${finita() ? 'disabled' : ''}>${costo ? `Paga ${costo} crediti e salva` : 'Salva squadra'}</button></div>
       <p class="small muted">Chi entra ora fa punti da adesso in poi. I punti già fatti da chi esce questa settimana si perdono.</p></div></div>
@@ -492,12 +497,12 @@ const VISTE = {
     const pg = puntiGiocatori(null);
     const azioni = u => { const l = S.voci.filter(v => v.attiva !== false && v.cat && (v.cat === u.categoria || v.cat === u.id)).sort((a, b) => b.punti - a.punti); return l.length ? `<details><summary>Le sue azioni (${l.length})</summary>${l.map(v => `<div class="linea small"><span>${esc(v.testo)}</span><b style="color:${v.punti < 0 ? 'var(--red)' : 'var(--ok)'}">${esc(sgn(v.punti))}</b></div>`).join('')}</details>` : ''; };
     const scheda = u => { const a = png(u.id), p = a && proprietario(u.id); return `<div class="card"><div class="pc">${avatar(u, 72)}<div><h3>${esc(u.nome)}</h3>${u.soprannome ? `<div class="muted">"${esc(u.soprannome)}"</div>` : ''}<div class="row" style="margin-top:6px;gap:6px"><span class="tag">${esc(cat(u).nome)}</span>${S.lega.arbitri.includes(u.id) ? '<span class="tag b">Arbitro</span>' : ''}${a ? `<span class="tag ${p ? 'b' : ''}">${p ? 'di ' + esc(U(p)?.nome || 'chi è uscito') : 'Libero'}</span>` : ''}</div></div></div>
-      <div class="row sp" style="margin-top:12px"><span><b>${a ? u.quota : cfg().prezzo}</b> crediti</span><span><b>${esc(sgn(pg[u.id] || 0))}</b> punti in tutto</span></div>
+      <div class="row sp" style="margin-top:12px"><span><b>${a ? u.quota : prezzoDi(u.id)}</b> crediti</span><span><b>${esc(sgn(pg[u.id] || 0))}</b> punti in tutto</span></div>
       <p class="small" style="margin:8px 0 0">${schedaCat(cat(u))}</p>${u.tormentone ? `<p class="small" style="margin:8px 0 0"><b>Tormentone:</b> ${esc(u.tormentone)}</p>` : ''}${azioni(u)}</div>`; };
     const av = avatarAttivi().sort((a, b) => b.quota - a.quota);
     return `<h2>Il bestiario</h2><h3>Avatar</h3><p class="muted">Figure tipiche dell'ospedale. Non giocano: tutti le osservano, dichiarano le loro azioni e le votano. Si comprano all'asta e ognuna sta in una sola squadra.</p>
       ${av.length ? `<div class="grid">${av.map(scheda).join('')}</div>` : `<p class="warn">Gli avatar non sono ancora stati caricati. ${arbitro() ? 'Caricali dal pannello Arbitro.' : 'Li carica l\'arbitro.'}</p>`}
-      <h3 style="margin-top:24px">Giocatori iscritti</h3><p class="muted">Costano ${cfg().prezzo} crediti ciascuno e possono stare in più squadre.</p><div class="grid">${S.utenti.map(scheda).join('')}</div>`;
+      <h3 style="margin-top:24px">Giocatori iscritti</h3><p class="muted">Il prezzo dipende dalla categoria. Possono stare in più squadre.</p><div class="grid">${S.utenti.map(scheda).join('')}</div>`;
   },
 
   asta() {
@@ -535,9 +540,9 @@ const VISTE = {
     const L = cfg();
     return `<h2>Regolamento in breve</h2><div class="two rules"><div class="card"><h3>Le regole d'oro</h3><ol><li><b>Mai i pazienti.</b> Nessun bonus o malus su pazienti, diagnosi, terapie o dati sanitari.</li><li><b>Mai gli errori clinici.</b> Si premiano puntualità, organizzazione e spirito di squadra.</li><li><b>Sfottò sì, umiliazione no.</b></li><li><b>Diritto di uscita.</b> Chi non vuole giocare chiede all'arbitro di essere tolto.</li></ol>
       <h3>Come si fanno punti</h3><ol><li>Chi ha fatto un'azione (o un collega che l'ha vista) la dichiara.</li><li>Tutti gli altri ricevono un avviso.</li><li>Con ${L.conferme} conferme l'azione vale, con ${L.rifiuti} rifiuti è respinta.</li><li>Dopo ${L.scadenzaOre} ore senza esito scade e non vale.</li><li>L'arbitro può ribaltare un esito in caso di contestazione.</li></ol></div>
-      <div class="card"><h3>Squadre</h3><ul><li>${L.nAvatar} avatar e ${L.nIscritti} giocatori iscritti. Nessuno può scegliere se stesso.</li><li>Gli avatar si comprano all'asta della settimana, partendo dal listino. Ognuno sta in una sola squadra.</li><li>Gli iscritti costano ${L.prezzo} crediti ciascuno e possono stare in più squadre. Chi esce non viene rimborsato.</li><li>Durante l'asta puoi vendere i tuoi avatar: i crediti vanno a te.</li><li>Un personaggio fa punti per te solo da quando entra in squadra. Il capitano vale doppio.</li><li>Ogni voce vale al massimo 2 volte a settimana per lo stesso personaggio.</li></ul>
+      <div class="card"><h3>Squadre</h3><ul><li>${L.nAvatar} avatar e ${L.nIscritti} giocatori iscritti. Nessuno può scegliere se stesso.</li><li>Gli avatar si comprano all'asta della settimana, partendo dal listino. Ognuno sta in una sola squadra.</li><li>Gli iscritti hanno un prezzo fisso che dipende dalla categoria: ${CAT_ISCRITTI.map(k => `${esc(CATEGORIE[k].nome)} ${prezzoCat(k)}`).join(', ')}. Possono stare in più squadre. Chi esce non viene rimborsato.</li><li>Durante l'asta puoi vendere i tuoi avatar: i crediti vanno a te.</li><li>Un personaggio fa punti per te solo da quando entra in squadra. Il capitano vale doppio.</li><li>Ogni voce vale al massimo 2 volte a settimana per lo stesso personaggio.</li></ul>
       <h3>Crediti e vittoria</h3><ul><li>Si parte con ${L.iniziali} crediti. Ogni lunedì ne arrivano altri ${L.creditiSett}, ma solo a chi nella settimana appena finita ha avuto almeno un avatar.</li><li>A fine settimana la graduatoria assegna ${L.premi.join(', ')} crediti ai primi ${L.premi.length} con punti positivi e ${L.partecipazione} agli altri. Serve almeno un avatar in squadra.</li><li>Il campionato dura ${L.durata} settimane. Vince chi alla fine ha più crediti rimasti.</li></ul>
-      <h3>Il bestiario</h3>${Object.values(CATEGORIE).map(K => `<p class="small"><b>${esc(K.nome)}</b>${K.valore ? ` (avatar da ${K.valore} crediti)` : ''}<br>${schedaCat(K)}</p>`).join('')}</div></div>`;
+      <h3>Il bestiario</h3>${Object.values(CATEGORIE).map(K => `<p class="small"><b>${esc(K.nome)}</b>${[K.iscritto && `iscritto ${prezzoCat(Object.keys(CATEGORIE).find(k => CATEGORIE[k] === K))} crediti`, K.valore && `avatar da ${K.valore} crediti`].filter(Boolean).map((x, i) => (i ? ', ' : ' (') + x).join('')})<br>${schedaCat(K)}</p>`).join('')}</div></div>`;
   },
 
   profilo() {
@@ -569,9 +574,10 @@ const VISTE = {
       <div><label for="iSett">Crediti ogni settimana (a chi ha un avatar)</label><input id="iSett" type="number" min="0" value="${L.creditiSett}"></div>
       <div><label for="iPremi">Premi ai primi</label><input id="iPremi" value="${esc(L.premi.join(', '))}"></div>
       <div><label for="iPart">Premio agli altri</label><input id="iPart" type="number" min="0" value="${L.partecipazione}"></div>
-      <div><label for="iPrezzo">Prezzo di un iscritto</label><input id="iPrezzo" type="number" min="0" value="${L.prezzo}"></div>
       <div><label for="iNA">Avatar per squadra</label><input id="iNA" type="number" min="1" value="${L.nAvatar}"></div>
       <div><label for="iNI">Iscritti per squadra</label><input id="iNI" type="number" min="0" value="${L.nIscritti}"></div></div>
+      <h3 style="margin-top:18px">Prezzo degli iscritti</h3><div class="av-opts">${CAT_ISCRITTI.map(k => `<div><label for="iPr_${k}">${esc(CATEGORIE[k].nome)}</label><input id="iPr_${k}" type="number" min="0" value="${prezzoCat(k)}"></div>`).join('')}</div>
+      <p class="small muted">Un nuovo prezzo vale solo per gli acquisti successivi.</p>
       <p class="small muted">Se cambi crediti iniziali, settimanali o premi, i saldi di tutti si ricalcolano dall'inizio del campionato.</p>
       <div class="row" style="margin-top:14px"><button data-act="salvaImp">Salva</button><a href="#asta">Vai all'asta</a></div>
       <p class="small muted" style="margin-top:20px">La settimana di gioco cambia da sola ogni lunedì. Siamo alla settimana ${settimana()}.</p></div></div>
@@ -602,7 +608,7 @@ function daPagare() {
   return ui.rosa.filter(id => !pagati.includes(id));
 }
 function erroriSquadra() {
-  const L = cfg(), err = [], costo = daPagare().length * L.prezzo;
+  const L = cfg(), err = [], costo = costoDi(daPagare());
   if (ui.rosa.includes(S.user.uid)) err.push('Non puoi mettere in squadra te stesso.');
   if (ui.rosa.length > L.nIscritti) err.push(`Al massimo ${L.nIscritti} giocatori iscritti.`);
   if (costo && costo > offertaMax(S.user.uid)) err.push('I crediti non bastano.');
@@ -718,7 +724,7 @@ const AZIONI = {
   cap: b => { ui.cap = b.dataset.id; render(); },
   salvaSquadra: async () => {
     memo.clear();
-    const err = erroriSquadra(), nome = $('sNome').value.trim(), w = settimana(), io = S.user.uid, nuovi = daPagare(), costo = nuovi.length * cfg().prezzo;
+    const err = erroriSquadra(), nome = $('sNome').value.trim(), w = settimana(), io = S.user.uid, nuovi = daPagare(), costo = costoDi(nuovi);
     if (finita()) return toast('Il campionato è finito');
     if (!nome) return toast('Dai un nome alla squadra');
     if (err.length) return toast(err.join(' '));
@@ -740,7 +746,7 @@ const AZIONI = {
     const n = (id, min) => { const v = parseInt($(id).value, 10); return Math.max(min, Number.isFinite(v) ? v : min); };
     const premi = $('iPremi').value.split(/[^\d]+/).filter(Boolean).map(Number);
     if (!premi.length) return toast('Scrivi almeno un premio, per esempio 150, 100, 70');
-    try { await updateDoc(doc(db, 'config/lega'), { nome: $('iNome').value.trim() || 'FantaHospital', conferme: n('iConf', 1), rifiuti: n('iRif', 1), scadenzaOre: n('iScad', 1), durata: n('iDurata', 1), iniziali: n('iIniz', 0), creditiSett: n('iSett', 0), premi, partecipazione: n('iPart', 0), prezzo: n('iPrezzo', 0), nAvatar: n('iNA', 1), nIscritti: n('iNI', 0) }); document.activeElement.blur(); toast('Impostazioni salvate'); } catch (err) { errore(err); }
+    try { await updateDoc(doc(db, 'config/lega'), { nome: $('iNome').value.trim() || 'FantaHospital', conferme: n('iConf', 1), rifiuti: n('iRif', 1), scadenzaOre: n('iScad', 1), durata: n('iDurata', 1), iniziali: n('iIniz', 0), creditiSett: n('iSett', 0), premi, partecipazione: n('iPart', 0), prezzi: Object.fromEntries(CAT_ISCRITTI.map(k => [k, n('iPr_' + k, 0)])), nAvatar: n('iNA', 1), nIscritti: n('iNI', 0) }); document.activeElement.blur(); toast('Impostazioni salvate'); } catch (err) { errore(err); }
   },
   nuovaVoce: async () => {
     const testo = $('nvTesto').value.trim(), tipo = $('nvTipo').value, p = Math.max(1, Math.min(50, Math.abs(parseInt($('nvPunti').value, 10) || 5)));
