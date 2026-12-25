@@ -1,7 +1,7 @@
 // Prove delle regole di sicurezza con l'emulatore di Firestore.
 // Avvio: npm test (serve Java e firebase-tools).
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, deleteDoc, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -200,6 +200,31 @@ await env.withSecurityRulesDisabled(async ctx => { for (const id of ['q6', 'q7']
 await t('una proposta mai valutata scade', assertSucceeds(updateDoc(P(C, 'q7'), { stato: 'scaduta' })));
 await t('una proposta scaduta non diventa valida', assertFails(updateDoc(P(A, 'q7'), { stato: 'valida', esitoDa: 'arbitro' })));
 await t('dopo l\'approvazione il tempo riparte', assertFails(updateDoc(P(C, 'q6'), { stato: 'scaduta' })));
+
+// Bestie proposte dai giocatori.
+await t('versione 6 leggibile', assertSucceeds(getDoc(doc(B, 'regole/6'))));
+const bestia = (autore, extra = {}) => ({ autore, nome: 'Il Fantasma', soprannome: '', categoria: 'medico', avatar: {}, tormentone: '', azioni: [{ testo: 'Sparisce al giro visite', punti: -8 }], stato: 'proposta', creato: serverTimestamp(), ...extra });
+const Z = (fs, id) => doc(fs, 'bestie/' + id);
+const az = (testo, punti) => ({ testo, punti });
+await t('un giocatore propone una bestia', assertSucceeds(setDoc(Z(B, 'z1'), bestia('bruno'))));
+await t('cinque azioni sì', assertSucceeds(setDoc(Z(C, 'z2'), bestia('carla', { azioni: [1, 2, 3, 4, 50].map(n => az('Azione ' + n, n)) }))));
+for (const [nome, x] of [['senza azioni', { azioni: [] }], ['senza elenco azioni', { azioni: null }], ['con sei azioni', { azioni: Array(6).fill(az('Azione', 1)) }], ['da 51 punti', { azioni: [az('Azione', 51)] }], ['da 0 punti', { azioni: [az('Azione', 0)] }], ['con seconda azione vuota', { azioni: [az('Azione', 1), az('', 1)] }], ['con quinta azione gonfiata', { azioni: [...Array(4).fill(az('Azione', 1)), az('Azione', 99)] }], ['con il prezzo', { quota: 1 }], ['a nome di altri', { autore: 'carla' }], ['già accettata', { stato: 'accettata' }], ['senza nome', { nome: '' }]])
+  await t('bestia ' + nome + ' rifiutata', assertFails(setDoc(Z(B, 'zx'), bestia('bruno', x))));
+await t('chi non è iscritto non propone', assertFails(setDoc(Z(db('zoe'), 'zx'), bestia('zoe'))));
+const esito = (stato, uid = 'anna') => ({ stato, valutataDa: uid, chiuso: serverTimestamp() });
+await t('un giocatore non accetta', assertFails(updateDoc(Z(B, 'z1'), esito('accettata', 'bruno'))));
+await t('un giocatore non cambia la bestia proposta', assertFails(updateDoc(Z(B, 'z1'), { nome: 'Altro' })));
+await t('accettare senza creare l\'avatar no', assertFails(updateDoc(Z(A, 'z1'), esito('accettata'))));
+const accetta = (fs, id, n, uid) => { const b = writeBatch(fs); b.set(doc(fs, 'personaggi/be-' + id), pers('Il Fantasma', 'medico', 104, { creatoDa: 'bruno' })); for (let i = 0; i < n; i++) b.set(doc(fs, `voci/be-${id}-${i}`), { tipo: 'm', area: 'reparto', testo: 'Azione', punti: -5, tag: '', cat: 'be-' + id, attiva: true }); b.update(Z(fs, id), esito('accettata', uid)); return b.commit(); };
+await t('un giocatore non accetta neanche con l\'avatar', assertFails(accetta(B, 'z1', 1, 'bruno')));
+await t('l\'arbitro accetta con cinque azioni', assertSucceeds(accetta(A, 'z2', 5, 'anna')));
+await t('non si valuta due volte', assertFails(updateDoc(Z(A, 'z2'), esito('scartata'))));
+await t('chi l\'ha proposta non la cancella dopo l\'esito', assertFails(deleteDoc(Z(C, 'z2'))));
+await t('l\'azione della bestia si dichiara', assertSucceeds(setDoc(doc(C, 'dichiarazioni/zd'), dich('carla', 'be-z2', { voce: 'be-z2-0', punti: -5 }))));
+await t('l\'azione della bestia non vale per altri', assertFails(setDoc(doc(C, 'dichiarazioni/ze'), dich('carla', 'anna', { voce: 'be-z2-0', punti: -5 }))));
+await t('chi propone può ritirare', assertSucceeds(deleteDoc(Z(B, 'z1'))));
+await assertSucceeds(setDoc(Z(B, 'z3'), bestia('bruno')));
+await t('l\'arbitro scarta la bestia', assertSucceeds(updateDoc(Z(A, 'z3'), { ...esito('scartata'), motivo: 'Somiglia a un doppione' })));
 
 console.log(`\n${ok} prove superate`);
 await env.cleanup();

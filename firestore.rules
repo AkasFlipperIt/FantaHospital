@@ -34,9 +34,10 @@ service cloud.firestore {
     }
 
     // Versione delle regole: l'app prova a leggere questi documenti per sapere quali regole sono pubblicate.
-    // 4 = avatar e asta della settimana, 5 = proposte dei giocatori.
+    // 4 = avatar e asta della settimana, 5 = proposte dei giocatori, 6 = bestie proposte.
     match /regole/4 { allow read: if signed(); }
     match /regole/5 { allow read: if signed(); }
+    match /regole/6 { allow read: if signed(); }
 
     // Impostazioni della lega. Chi la crea per primo diventa arbitro.
     match /config/lega {
@@ -85,6 +86,49 @@ service cloud.firestore {
         && testo(request.resource.data.categoria, 40)
         && request.resource.data.quota is int && request.resource.data.quota >= 1;
       allow delete: if arbitro();
+    }
+
+    // Bestie: avatar proposti dai giocatori, con almeno un bonus o un malus tutto loro.
+    // Non entrano in gioco finché un arbitro non le accetta: è lui a creare l'avatar e le sue azioni.
+    match /bestie/{id} {
+      allow read: if signed();
+      allow create: if bestiaNuova();
+      allow update: if arbitro() && resource.data.stato == 'proposta'
+        && request.resource.data.stato in ['accettata', 'scartata']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato', 'valutataDa', 'chiuso', 'motivo'])
+        && request.resource.data.valutataDa == request.auth.uid
+        && request.resource.data.chiuso == request.time
+        && testo(request.resource.data.get('motivo', ''), 120)
+        // Se è accettata, l'avatar deve entrare nel listino nello stesso momento.
+        && (request.resource.data.stato == 'scartata' || existsAfter(pPers('be-' + id)));
+      // Chi l'ha proposta può ritirarla finché nessuno l'ha valutata.
+      allow delete: if arbitro() || (signed() && resource.data.autore == request.auth.uid && resource.data.stato == 'proposta');
+
+      function bestiaNuova() {
+        let n = request.resource.data;
+        let a = n.azioni;
+        // Niente prezzo: lo decide la categoria.
+        return iscritto()
+          && n.keys().hasOnly(['autore', 'nome', 'soprannome', 'categoria', 'avatar', 'tormentone', 'azioni', 'stato', 'creato'])
+          && n.autore == request.auth.uid
+          && testo(n.nome, 40) && n.nome.size() > 0
+          && testo(n.soprannome, 40) && testo(n.tormentone, 80)
+          && testo(n.categoria, 40) && n.categoria.size() > 0
+          && n.avatar is map
+          && a is list && a.size() >= 1 && a.size() <= 5
+          && azioneOk(a[0])
+          && (a.size() < 2 || azioneOk(a[1]))
+          && (a.size() < 3 || azioneOk(a[2]))
+          && (a.size() < 4 || azioneOk(a[3]))
+          && (a.size() < 5 || azioneOk(a[4]))
+          && n.stato == 'proposta'
+          && n.creato == request.time;
+      }
+      function azioneOk(x) {
+        return x is map && x.keys().hasOnly(['testo', 'punti'])
+          && testo(x.testo, 100) && x.testo.size() >= 3
+          && x.punti is int && x.punti != 0 && x.punti >= -50 && x.punti <= 50;
+      }
     }
 
     // Bonus e malus.

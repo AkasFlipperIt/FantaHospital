@@ -33,7 +33,7 @@ Ogni categoria ha:
   - *tripletta* (10 punti extra con 3 bonus);
   - *rimonta* (una settimana in negativo si dimezza).
 
-Le categorie, le azioni e i loro punti sono in [`voci.js`](voci.js). L'arbitro può aggiungere altre azioni dall'app. Ci sono 20 **avatar** pronti (`AVATAR` in `voci.js`), figure tipiche dell'ospedale con azioni proprie. L'arbitro li carica con un tocco e può crearne altri. Usare ruoli o soprannomi, mai nomi veri.
+Le categorie, le azioni e i loro punti sono in [`voci.js`](voci.js). L'arbitro può aggiungere altre azioni dall'app. Ci sono 20 **avatar** pronti (`AVATAR` in `voci.js`), figure tipiche dell'ospedale con azioni proprie. L'arbitro li carica con un tocco e può crearne altri. Dal Bestiario ogni giocatore può **proporre una bestia**, con almeno un bonus o un malus tutto suo: l'arbitro corregge azioni e punti e decide se farla entrare. Il prezzo è quello della categoria nel listino degli iscritti. Usare ruoli o soprannomi, mai nomi veri.
 
 ## Sicurezza senza server
 

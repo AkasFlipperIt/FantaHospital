@@ -9,7 +9,7 @@
 //             'boss'         tutti i bonus valgono doppio (solo il Parcheggiatore abusivo)
 // Le categorie con solo: true sono avatar: figure tipiche dell'ospedale che non giocano, si comprano all'asta.
 // valore: prezzo di listino dell'avatar (base d'asta), in base ai poteri e al posto che occupa in ospedale.
-// iscritto: prezzo fisso di un giocatore iscritto di quella categoria. L'arbitro può cambiarlo dall'app.
+// iscritto: prezzo di listino della categoria, per i giocatori iscritti e per le bestie proposte dai giocatori. L'arbitro può cambiarlo dall'app.
 // quota: serve solo alle regole del database per l'iscrizione, non è un prezzo.
 export const CATEGORIE = {
   primario: {
@@ -85,7 +85,7 @@ export const CATEGORIE = {
     potere: { tipo: 'primoDoppio', nome: 'Fortuna del principiante', testo: 'Il primo bonus della settimana vale doppio' },
   },
   direzione: {
-    nome: 'Direzione sanitaria', quota: 40, valore: 180, colore: '#5b2a86', camice: 0, solo: true,
+    nome: 'Direzione sanitaria', quota: 40, iscritto: 45, valore: 180, colore: '#5b2a86', camice: 0, solo: true,
     capacita: { tag: 'approva', nome: 'Timbro facile', testo: 'I bonus per richieste approvate valgono x1,5' },
     deficit: { tag: 'riunione', nome: 'Riunionite acuta', testo: 'I malus per riunioni inutili valgono x1,5' },
     potere: { tipo: 'scudo', nome: 'Delibera', testo: 'Il primo malus della settimana non conta' },
