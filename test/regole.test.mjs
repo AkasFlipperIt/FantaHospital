@@ -226,5 +226,28 @@ await t('chi propone può ritirare', assertSucceeds(deleteDoc(Z(B, 'z1'))));
 await assertSucceeds(setDoc(Z(B, 'z3'), bestia('bruno')));
 await t('l\'arbitro scarta la bestia', assertSucceeds(updateDoc(Z(A, 'z3'), { ...esito('scartata'), motivo: 'Somiglia a un doppione' })));
 
+// Eventi a tempo.
+await t('versione 7 leggibile', assertSucceeds(getDoc(doc(B, 'regole/7'))));
+const evento = (uid, extra = {}) => ({ titolo: 'Notte di Natale', regole: '', inizio: serverTimestamp(), fine: fra(300e3), bonusX: 2, malusX: 1, creatoDa: uid, ...extra });
+const E = (fs, id) => doc(fs, 'eventi/' + id);
+const creaEvento = (fs, uid, id, n, extra) => { const b = writeBatch(fs); b.set(E(fs, id), evento(uid, extra)); for (let i = 0; i < n; i++) b.set(doc(fs, `voci/ev-${id}-${i}`), { tipo: 'b', area: 'reparto', testo: 'Porta il panettone', punti: 15, tag: '', cat: '', evento: id, attiva: true }); return b.commit(); };
+await t('un giocatore non crea eventi', assertFails(setDoc(E(B, 'e1'), evento('bruno'))));
+for (const [nome, x] of [['già finito', { fine: fra(-1000) }], ['di 9 giorni', { fine: fra(9 * 86400e3) }], ['con inizio falso', { inizio: fra(-86400e3) }], ['con moltiplicatore 10', { bonusX: 10 }], ['senza titolo', { titolo: '' }]])
+  await t('evento ' + nome + ' rifiutato', assertFails(setDoc(E(A, 'ex'), evento('anna', x))));
+await t('l\'arbitro crea un evento con dieci azioni', assertSucceeds(creaEvento(A, 'anna', 'e1', 10)));
+await t('evento di una settimana', assertSucceeds(setDoc(E(A, 'e2'), evento('anna', { fine: fra(7 * 86400e3) }))));
+const natale = { voce: 'ev-e1-0', punti: 15 };
+await t('durante l\'evento si dichiara', assertSucceeds(setDoc(doc(B, 'dichiarazioni/n1'), dich('bruno', 'carla', natale))));
+await t('i punti dell\'evento non si gonfiano', assertFails(setDoc(doc(B, 'dichiarazioni/n2'), dich('bruno', 'carla', { ...natale, punti: 30 }))));
+await t('un giocatore non chiude l\'evento', assertFails(updateDoc(E(B, 'e1'), { fine: serverTimestamp() })));
+await t('non si allunga un evento', assertFails(updateDoc(E(A, 'e1'), { fine: fra(7 * 86400e3) })));
+await t('non si cambia il moltiplicatore', assertFails(updateDoc(E(A, 'e1'), { bonusX: 3 })));
+await t('non si cancella un evento', assertFails(deleteDoc(E(A, 'e1'))));
+await t('l\'arbitro lo chiude prima', assertSucceeds(updateDoc(E(A, 'e1'), { fine: serverTimestamp() })));
+await t('a evento finito non si dichiara', assertFails(setDoc(doc(B, 'dichiarazioni/n3'), dich('bruno', 'carla', natale))));
+await t('un evento finito non si riapre', assertFails(updateDoc(E(A, 'e1'), { fine: serverTimestamp() })));
+await t('le azioni normali valgono sempre', assertSucceeds(setDoc(doc(B, 'dichiarazioni/n4'), dich('bruno', 'carla'))));
+await t('si vota anche dopo la fine', assertSucceeds(vota(A, 'anna', 'n1', 1)));
+
 console.log(`\n${ok} prove superate`);
 await env.cleanup();

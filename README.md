@@ -13,6 +13,7 @@ Per metterla online segui la [guida passo passo](GUIDA-FIREBASE.md).
    **Crediti**: 500 iniziali, 100 ogni settimana a chi ha avuto almeno un avatar, e i premi della graduatoria settimanale (150, 100, 70, e 40 agli altri). Dopo 8 settimane vince chi ha più crediti rimasti. L'arbitro può cambiare tutti questi valori dall'app. I crediti non sono salvati: ogni telefono li ricalcola da aste, formazioni e graduatorie.
 3. **Dichiarazione**: chi ha fatto un'azione (o un collega che l'ha vista) la dichiara. Ogni categoria ha azioni sue, più quelle valide per tutti.
    Se l'azione non è in elenco si può **proporre**, con un punteggio da -50 a +50. Un arbitro non coinvolto la approva, corregge i punti o la scarta. Se è approvata va al voto come le altre, e l'arbitro può poi aggiungerla all'elenco per tutti.
+   L'arbitro può lanciare **eventi a tempo** (da 5 minuti a una settimana) con bonus e malus propri, dichiarabili solo finché l'evento dura, e con un moltiplicatore per le altre azioni. L'avviso compare subito a chi ha il gioco aperto e all'avvio agli altri.
 4. **Validazione**: gli altri ricevono subito un avviso con i tasti Valida e Respingi.
    - **2 conferme**: l'azione vale.
    - **2 rifiuti**: l'azione è annullata.

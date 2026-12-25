@@ -34,10 +34,11 @@ service cloud.firestore {
     }
 
     // Versione delle regole: l'app prova a leggere questi documenti per sapere quali regole sono pubblicate.
-    // 4 = avatar e asta della settimana, 5 = proposte dei giocatori, 6 = bestie proposte.
+    // 4 = avatar e asta della settimana, 5 = proposte dei giocatori, 6 = bestie proposte, 7 = eventi a tempo.
     match /regole/4 { allow read: if signed(); }
     match /regole/5 { allow read: if signed(); }
     match /regole/6 { allow read: if signed(); }
+    match /regole/7 { allow read: if signed(); }
 
     // Impostazioni della lega. Chi la crea per primo diventa arbitro.
     match /config/lega {
@@ -128,6 +129,31 @@ service cloud.firestore {
         return x is map && x.keys().hasOnly(['testo', 'punti'])
           && testo(x.testo, 100) && x.testo.size() >= 3
           && x.punti is int && x.punti != 0 && x.punti >= -50 && x.punti <= 50;
+      }
+    }
+
+    // Eventi a tempo creati dall'arbitro: da pochi minuti a una settimana.
+    // I bonus e malus dell'evento sono voci con il campo "evento" e si dichiarano solo finché dura.
+    match /eventi/{id} {
+      allow read: if signed();
+      allow create: if arbitro() && eventoOk();
+      // Si può solo chiudere prima del tempo: il resto non cambia, perché da lì dipendono i punti già fatti.
+      allow update: if arbitro()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fine'])
+        && request.time < resource.data.fine
+        && request.resource.data.fine == request.time;
+
+      function eventoOk() {
+        let n = request.resource.data;
+        return n.keys().hasOnly(['titolo', 'regole', 'inizio', 'fine', 'bonusX', 'malusX', 'creatoDa'])
+          && testo(n.titolo, 60) && n.titolo.size() > 0
+          && testo(n.regole, 300)
+          && n.inizio == request.time
+          && n.fine is timestamp && n.fine > request.time
+          && n.fine <= request.time + duration.value(8, 'd')
+          && n.bonusX is number && n.bonusX >= 0 && n.bonusX <= 3
+          && n.malusX is number && n.malusX >= 0 && n.malusX <= 3
+          && n.creatoDa == request.auth.uid;
       }
     }
 
@@ -238,6 +264,7 @@ service cloud.firestore {
         && request.resource.data.autore == request.auth.uid
         && request.resource.data.punti == get(pVoce(request.resource.data.voce)).data.punti
         && get(pVoce(request.resource.data.voce)).data.attiva == true
+        && inTempo(get(pVoce(request.resource.data.voce)).data.get('evento', ''))
         && (catOk(pUtente(request.resource.data.giocatore)) || catOk(pPers(request.resource.data.giocatore)))
         && request.resource.data.giornata == settimana()
         && request.resource.data.stato == 'in_attesa'
@@ -259,6 +286,10 @@ service cloud.firestore {
           && n.giornata == settimana()
           && n.stato == 'proposta' && n.si == 0 && n.no == 0
           && n.creato == request.time;
+      }
+      // Le voci di un evento valgono solo finché l'evento è aperto.
+      function inTempo(evento) {
+        return evento == '' || request.time < get(/databases/$(database)/documents/eventi/$(evento)).data.fine;
       }
       function puntiOk(p) { return p is int && p != 0 && p >= -50 && p <= 50; }
 
