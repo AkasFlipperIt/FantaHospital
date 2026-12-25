@@ -18,7 +18,7 @@ Per metterla online segui la [guida passo passo](GUIDA-FIREBASE.md).
    - **2 conferme**: l'azione vale.
    - **2 rifiuti**: l'azione è annullata.
    - **48 ore** senza esito: scade e non vale.
-   - Non votano chi l'ha dichiarata e chi ne è protagonista. Ogni voto è definitivo.
+   - Chi l'ha dichiarata non vota. Chi ne è protagonista può dirsi d'accordo o **contestarla**: con un altro voto contrario l'azione non vale, lui prende 10 punti e chi ha dichiarato ne perde 10. Se l'azione è confermata, li perde lui. Ogni voto è definitivo.
    - L'arbitro può cambiare le soglie e ribaltare un esito.
 5. **Graduatoria**: le settimane vanno dal lunedì alla domenica e cambiano da sole. Contano solo le azioni validate.
 
@@ -43,7 +43,7 @@ Le [regole di Firestore](firestore.rules) fanno da arbitro tecnico. Garantiscono
 - i punti dichiarati siano quelli del regolamento;
 - una proposta passi da un arbitro prima del voto;
 - ognuno voti una volta sola;
-- nessuno voti le proprie azioni;
+- nessuno voti le azioni che ha dichiarato;
 - l'esito segua le soglie decise dall'arbitro;
 - le settimane passate non si possano riscrivere.
 

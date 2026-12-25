@@ -47,7 +47,7 @@ const vota = (fs, uid, id, v, conferme = 2, rifiuti = 2) => runTransaction(fs, a
   tx.update(ref, { si, no, stato });
 });
 await t('chi ha dichiarato non vota', assertFails(vota(B, 'bruno', 'd1', 1)));
-await t('chi è protagonista non vota', assertFails(vota(A, 'anna', 'd1', 1)));
+await t('il protagonista contrario senza contestazione no', assertFails(vota(A, 'anna', 'd1', -1)));
 await t('voto senza documento voto rifiutato', assertFails(updateDoc(doc(C, 'dichiarazioni/d1'), { si: 1 })));
 await t('stato forzato a valida con un voto solo rifiutato', assertFails(runTransaction(C, async tx => {
   tx.set(doc(C, 'dichiarazioni/d1/voti/carla'), { voto: 1, creato: serverTimestamp() });
@@ -175,7 +175,6 @@ await t('firmare per un altro arbitro no', assertFails(updateDoc(P(A, 'q1'), app
 await t('l\'arbitro approva a 8 punti', assertSucceeds(updateDoc(P(A, 'q1'), approva('anna'))));
 await t('non si approva due volte', assertFails(updateDoc(P(A, 'q1'), approva('anna', 9))));
 await t('chi ha proposto non vota', assertFails(vota(B, 'bruno', 'q1', 1)));
-await t('il protagonista non vota', assertFails(vota(C, 'carla', 'q1', 1)));
 await t('primo voto sulla proposta', assertSucceeds(vota(A, 'anna', 'q1', 1)));
 await t('secondo voto: valida', assertSucceeds(vota(D, 'dario', 'q1', 1)));
 assert.deepEqual((({ stato, punti, proposti }) => ({ stato, punti, proposti }))((await getDoc(P(A, 'q1'))).data()), { stato: 'valida', punti: 8, proposti: 20 });
@@ -248,6 +247,35 @@ await t('a evento finito non si dichiara', assertFails(setDoc(doc(B, 'dichiarazi
 await t('un evento finito non si riapre', assertFails(updateDoc(E(A, 'e1'), { fine: serverTimestamp() })));
 await t('le azioni normali valgono sempre', assertSucceeds(setDoc(doc(B, 'dichiarazioni/n4'), dich('bruno', 'carla'))));
 await t('si vota anche dopo la fine', assertSucceeds(vota(A, 'anna', 'n1', 1)));
+
+// Voto e contestazione del protagonista.
+await t('versione 8 leggibile', assertSucceeds(getDoc(doc(B, 'regole/8'))));
+const contesta = (fs, uid, id, { posta = 10, no = 1, stato = 'in_attesa', v = -1 } = {}) => runTransaction(fs, async tx => {
+  const s = (await tx.get(P(fs, id))).data();
+  tx.set(doc(fs, `dichiarazioni/${id}/voti/${uid}`), { voto: v, creato: serverTimestamp() });
+  tx.update(P(fs, id), { si: s.si + (v === 1 ? 1 : 0), no, stato, contestata: true, posta });
+});
+for (const id of ['k1', 'k2', 'k3', 'k4', 'k5']) await assertSucceeds(setDoc(P(B, id), dich('bruno', 'carla')));
+await t('il protagonista può essere d\'accordo', assertSucceeds(vota(C, 'carla', 'k1', 1)));
+await t('chi è d\'accordo non contesta', assertFails(contesta(C, 'carla', 'k2', { v: 1, no: 0 })));
+await t('posta gonfiata rifiutata', assertFails(contesta(C, 'carla', 'k2', { posta: 500 })));
+await t('un altro non contesta al posto suo', assertFails(contesta(D, 'dario', 'k2')));
+await t('chi ha dichiarato non contesta', assertFails(contesta(B, 'bruno', 'k2')));
+await t('Carla contesta', assertSucceeds(contesta(C, 'carla', 'k2')));
+await t('Carla non contesta due volte', assertFails(contesta(C, 'carla', 'k2', { no: 2, stato: 'respinta' })));
+await t('chi vota dopo non cambia la posta', assertFails(contesta(D, 'dario', 'k2', { no: 2, stato: 'respinta', posta: 1 })));
+await t('un altro contrario: contestazione vinta', assertSucceeds(vota(D, 'dario', 'k2', -1)));
+assert.deepEqual((({ stato, contestata, posta }) => ({ stato, contestata, posta }))((await getDoc(P(A, 'k2'))).data()), { stato: 'respinta', contestata: true, posta: 10 });
+await assertSucceeds(contesta(C, 'carla', 'k3'));
+await assertSucceeds(vota(A, 'anna', 'k3', 1));
+await t('due conferme di altri: contestazione persa', assertSucceeds(vota(D, 'dario', 'k3', 1)));
+await t('l\'arbitro cambia i punti in palio', assertSucceeds(updateDoc(doc(A, 'config/lega'), { contesa: 25, rifiuti: 1 })));
+await t('vale la nuova posta', assertFails(contesta(C, 'carla', 'k4')));
+await t('con un solo rifiuto richiesto non si vince da soli', assertFails(contesta(C, 'carla', 'k4', { posta: 25, stato: 'respinta' })));
+await t('la contestazione resta aperta', assertSucceeds(contesta(C, 'carla', 'k4', { posta: 25 })));
+await t('la chiude un altro voto', assertSucceeds(vota(D, 'dario', 'k4', -1, 2, 2)));
+await t('senza contestazione basta un rifiuto', assertSucceeds(vota(D, 'dario', 'k5', -1, 2, 1)));
+await t('chi dichiara un\'azione propria non la vota', assertFails((async () => { await setDoc(P(C, 'k6'), dich('carla', 'carla')); await vota(C, 'carla', 'k6', 1); })()));
 
 console.log(`\n${ok} prove superate`);
 await env.cleanup();
