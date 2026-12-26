@@ -9,8 +9,8 @@ import {
   getFirestore, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc,
   addDoc, writeBatch, runTransaction, serverTimestamp, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=11';
-import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=11';
+import { firebaseConfig } from './firebase-config.js?v=12';
+import { VOCI, CATEGORIE, AREE, AVATAR } from './voci.js?v=12';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,8 +36,8 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParam
 }
 
 /* ---------------- stato ---------------- */
-const S = { user: null, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false, proposteOk: null, bestie: [], bestieOk: null, eventi: [], eventiOk: null, contestaOk: null };
-const ui = { sett: null, tab: 'classifica', authTab: 'accedi', area: 'all', tipo: 'all', voce: null, giocatore: null, rosa: null, cap: null, modo: 'elenco', prop: {}, valuta: {}, bestia: { aperta: false, n: 1, v: {} }, evento: { n: 1, v: {} } };
+const S = { user: null, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false, proposteOk: null, bestie: [], bestieOk: null, eventi: [], eventiOk: null, contestaOk: null, news: [], newsOk: null };
+const ui = { sett: null, tab: 'classifica', authTab: 'accedi', area: 'all', tipo: 'all', voce: null, giocatore: null, rosa: null, cap: null, modo: 'elenco', prop: {}, valuta: {}, bestia: { aperta: false, n: 1, v: {} }, evento: { n: 1, v: {} }, scriviNews: { v: {} } };
 let stop = [];
 const visti = new Set(JSON.parse(localStorage.getItem('fr_visti') || '[]'));
 const avvio = Date.now();
@@ -106,6 +106,48 @@ function traduci(e) {
   return e?.message || 'Errore';
 }
 
+// Notifiche del telefono: partono solo se il gioco è aperto in secondo piano. I telefoni le accettano solo dal service worker.
+const haNotifiche = () => 'Notification' in window;
+const sw = 'serviceWorker' in navigator ? navigator.serviceWorker.register('./sw.js').catch(() => null) : Promise.resolve(null);
+async function notifica(titolo, corpo) {
+  if (!haNotifiche() || Notification.permission !== 'granted' || !document.hidden) return;
+  try {
+    const reg = await sw, opz = { body: corpo, icon: './icone/icona-192.png' };
+    if (reg) await (await navigator.serviceWorker.ready).showNotification('FantaHospital: ' + titolo, opz);
+    else new Notification('FantaHospital: ' + titolo, opz);
+  } catch { /* la notifica è un di più: l'avviso nel gioco c'è comunque */ }
+}
+// iPhone e iPad danno le notifiche solo al gioco aggiunto alla schermata Home.
+const daInstallare = () => !haNotifiche() && (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !navigator.standalone;
+// La domanda compare appena si entra. Se si risponde "Non ora" torna dopo una settimana.
+function chiedereNotifiche() {
+  if (Date.now() - (+localStorage.getItem('fr_notif') || 0) < SETT) return false;
+  return haNotifiche() ? Notification.permission === 'default' : daInstallare();
+}
+// News che questo telefono non ha ancora mostrato: dell'ultima settimana e successive all'iscrizione.
+const newsDaLeggere = () => S.news.filter(n => !visti.has('n' + n.id) && n.autore !== S.user.uid && ms(n.creato) > Date.now() - SETT && ms(n.creato) > ms(me().creato)).sort((a, b) => ms(b.creato) - ms(a.creato));
+const cartaNews = (n, azioni = '') => `<article class="news"><h3>${esc(n.titolo)}</h3><p class="testo">${esc(n.testo)}</p><p class="small muted">${esc(U(n.autore)?.nome || "L'arbitro")} · ${new Date(ms(n.creato)).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</p>${azioni}</article>`;
+// Una finestra alla volta, al centro: prima la domanda sulle notifiche, poi le news.
+function finestre() {
+  const f = $('finestra');
+  const quale = !me() || !S.lega || !S.pronto ? '' : chiedereNotifiche() ? 'notifiche' : newsDaLeggere().map(n => n.id).join();
+  if (f.dataset.quale === quale) return;
+  f.dataset.quale = quale; f.hidden = !quale;
+  if (!quale) { f.innerHTML = ''; return; }
+  f.innerHTML = `<div class="foglio" role="dialog" aria-modal="true" aria-labelledby="fTit" tabindex="-1">${quale === 'notifiche' ? (haNotifiche()
+    ? `<h2 id="fTit">Vuoi attivare le notifiche?</h2><p>Così ti accorgi di azioni da votare, eventi e news anche quando il gioco è in secondo piano. Tocca <b>Attiva</b> e poi <b>Consenti</b>.</p><p class="small muted">A gioco chiuso non arrivano: quello che ti sei perso lo trovi appena rientri.</p><div class="row"><button data-act="notifiche">Attiva</button><button class="ghost" data-act="nonOra">Non ora</button></div>`
+    : `<h2 id="fTit">Per avere le notifiche</h2><p>Su iPhone e iPad funzionano solo se aggiungi il gioco alla schermata Home:</p><ol><li>Apri questa pagina in Safari e tocca <b>Condividi</b>.</li><li>Scegli <b>Aggiungi alla schermata Home</b>.</li><li>Apri il gioco dalla nuova icona e tocca <b>Attiva</b>.</li></ol><div class="row"><button data-act="nonOra">Ho capito</button></div>`)
+    : `<div class="testata" id="fTit">FantaHospital News</div>${newsDaLeggere().map(n => cartaNews(n)).join('')}<div class="row"><button data-act="lette">Ho letto</button></div>`}</div>`;
+  f.firstElementChild.focus();
+}
+function nuoveNews(snap) {
+  for (const ch of snap.docChanges()) {
+    const n = { id: ch.doc.id, ...ch.doc.data() };
+    // La chiave w serve alla notifica: la finestra resta da leggere finché non si tocca "Ho letto".
+    if (ch.type === 'added' && n.autore !== S.user.uid && nuova('w' + n.id, ms(n.creato))) notifica('news', n.titolo);
+  }
+  salvaVisti();
+}
 // Un riquadro in alto, e la notifica del browser se la pagina è in secondo piano.
 function mostraAvviso(d, titolo, testo, bottoni, azione, stato, breve = `${U(d.giocatore)?.nome || ''}, ${testoDi(d)}`) {
   const box = document.createElement('div');
@@ -119,9 +161,7 @@ function mostraAvviso(d, titolo, testo, bottoni, azione, stato, breve = `${U(d.g
   };
   $('alerts').append(box);
   setTimeout(() => box.remove(), 120000);
-  if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    new Notification('FantaHospital: ' + titolo.toLowerCase(), { body: breve });
-  }
+  notifica(titolo.toLowerCase(), breve);
 }
 const vaiAValidare = () => { if (location.hash === '#validare') { render(); scrollTo(0, 0); } else location.hash = 'validare'; };
 const chiCosa = d => `<b>${esc(U(d.giocatore)?.nome || 'un collega')}</b>: ${esc(testoDi(d))}`;
@@ -177,7 +217,7 @@ function avvisaEventi() {
       if (b.dataset.v === '1') { ui.modo = 'elenco'; if (location.hash === '#dichiara') { render(); scrollTo(0, 0); } else location.hash = 'dichiara'; }
     };
     $('alerts').append(box);
-    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('FantaHospital: nuovo evento', { body: e.titolo });
+    notifica('nuovo evento', e.titolo);
   }
 }
 
@@ -187,10 +227,11 @@ function ascolta() {
     S[chiave] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if (chiave === 'dich') nuoveDichiarazioni(snap);
     if (chiave === 'bestie') nuoveBestie(snap);
+    if (chiave === 'news') nuoveNews(snap);
     aggiorna();
   }, e => {
     // Personaggi, aste, bestie ed eventi esistono solo con le regole nuove: finché non sono pubblicate, il resto del gioco funziona.
-    if (!['pers', 'aste', 'bestie', 'eventi'].includes(chiave)) errore(e);
+    if (!['pers', 'aste', 'bestie', 'eventi', 'news'].includes(chiave)) errore(e);
   });
   // Se questa lettura è rifiutata, su Firebase ci sono ancora le regole di una versione precedente.
   getDoc(doc(db, 'regole/4')).then(() => { S.regoleVecchie = false; aggiorna(); }, e => { S.regoleVecchie = String(e?.code).includes('permission-denied'); aggiorna(); });
@@ -198,9 +239,10 @@ function ascolta() {
   getDoc(doc(db, 'regole/6')).then(() => { S.bestieOk = true; aggiorna(); }, e => { S.bestieOk = String(e?.code).includes('permission-denied') ? false : null; aggiorna(); });
   getDoc(doc(db, 'regole/7')).then(() => { S.eventiOk = true; aggiorna(); }, e => { S.eventiOk = String(e?.code).includes('permission-denied') ? false : null; aggiorna(); });
   getDoc(doc(db, 'regole/8')).then(() => { S.contestaOk = true; aggiorna(); }, e => { S.contestaOk = String(e?.code).includes('permission-denied') ? false : null; aggiorna(); });
+  getDoc(doc(db, 'regole/9')).then(() => { S.newsOk = true; aggiorna(); }, e => { S.newsOk = String(e?.code).includes('permission-denied') ? false : null; aggiorna(); });
   stop = [
     onSnapshot(doc(db, 'config/lega'), s => { S.lega = s.exists() ? s.data() : null; aggiorna(); }, errore),
-    lista('utenti', 'utenti'), lista('personaggi', 'pers'), lista('squadre', 'squadre'), lista('voci', 'voci'), lista('dichiarazioni', 'dich'), lista('aste', 'aste'), lista('bestie', 'bestie'), lista('eventi', 'eventi'),
+    lista('utenti', 'utenti'), lista('personaggi', 'pers'), lista('squadre', 'squadre'), lista('voci', 'voci'), lista('dichiarazioni', 'dich'), lista('aste', 'aste'), lista('bestie', 'bestie'), lista('eventi', 'eventi'), lista('news', 'news'),
   ];
 }
 // Avvisi solo per le novità arrivate mentre l'app è aperta, una volta sola ciascuna.
@@ -246,7 +288,7 @@ let tAgg;
 function aggiorna() { memo.clear(); clearTimeout(tAgg); tAgg = setTimeout(() => {
     // Toglie gli avvisi delle azioni ormai decise.
     for (const a of document.querySelectorAll('.alert[data-id]')) if (a.dataset.stato && [...S.dich, ...S.bestie].find(d => d.id === a.dataset.id)?.stato !== a.dataset.stato) a.remove();
-    scadenze(); caricaMieiVoti(); avvisaEventi(); render(); }, 60); }
+    scadenze(); caricaMieiVoti(); avvisaEventi(); render(); finestre(); }, 60); }
 
 /* ---------------- calcoli ---------------- */
 const valide = () => S.dich.filter(d => d.stato === 'valida');
@@ -697,6 +739,15 @@ const VISTE = {
       <h3>Il bestiario</h3>${Object.values(CATEGORIE).map(K => `<p class="small"><b>${esc(K.nome)}</b>${[K.iscritto && `${K.solo ? 'bestia' : 'iscritto o bestia'} ${prezzoCat(Object.keys(CATEGORIE).find(k => CATEGORIE[k] === K))} crediti`, K.valore && `avatar da ${K.valore} crediti`].filter(Boolean).map((x, i) => (i ? ', ' : ' (') + x).join('')})<br>${schedaCat(K)}</p>`).join('')}</div></div>`;
   },
 
+  news() {
+    const l = [...S.news].sort((a, b) => ms(b.creato) - ms(a.creato));
+    const scrivi = arbitro() && S.newsOk ? `<div class="card" id="scriviNews" style="margin-bottom:16px"><h3>Manda una news a tutti</h3><p class="small muted">Si apre in una finestra: subito a chi ha il gioco aperto, agli altri appena entrano. Dopo l'invio non si può modificare, solo cancellare.</p>
+      <label for="nTit">Titolo</label><input id="nTit" maxlength="80" placeholder="Es. Stasera si apre l'asta">
+      <label for="nTxt">Messaggio</label><textarea id="nTxt" maxlength="1000" rows="5" placeholder="Mai pazienti, diagnosi o dati sanitari"></textarea>
+      <div class="row" style="margin-top:14px"><button data-act="mandaNews">Invia a tutti</button></div></div>` : '';
+    return `<h2>News</h2>${scrivi}<div class="card">${l.slice(0, 30).map(n => cartaNews(n, arbitro() ? `<button class="ghost" data-act="cancellaNews" data-id="${esc(n.id)}">Cancella</button>` : '')).join('') || '<p class="muted">Ancora nessuna news dagli arbitri.</p>'}</div>`;
+  },
+
   profilo() {
     const m = me(), notif = 'Notification' in window ? Notification.permission : 'non disponibile';
     return `<h2>Il mio profilo</h2><div class="two"><div class="card"><div class="prev"><span id="avPrev"></span><span class="small muted">${esc(S.user.email)}</span></div>
@@ -706,7 +757,7 @@ const VISTE = {
       ${campiAvatar(m.avatar)}
       <p class="small">${schedaCat(cat(m))}</p><p class="small muted">La categoria la decide l'arbitro.</p>
       <div class="row" style="margin-top:14px"><button data-act="salvaProfilo">Salva profilo</button></div></div>
-      <div class="card"><h3>Avvisi</h3><p>Gli avvisi compaiono quando l'app è aperta, anche in una scheda in secondo piano. Attiva le notifiche del browser per vederli anche fuori dalla scheda.</p><p class="small muted">Stato: ${esc(notif)}</p><button class="sec" data-act="notifiche">Attiva notifiche</button></div></div>`;
+      <div class="card"><h3>Avvisi</h3><p>Gli avvisi compaiono nel gioco. Con le notifiche attive li vedi anche quando il gioco è in secondo piano. A gioco chiuso non arrivano: li trovi appena rientri.</p>${notif === 'granted' ? '<p class="okbox small">Notifiche attive.</p>' : notif === 'denied' ? '<p class="warn small">Le hai bloccate. Per riattivarle apri le impostazioni del telefono o del browser e consenti le notifiche per FantaHospital.</p>' : daInstallare() ? '<p class="warn small">Su iPhone e iPad serve il gioco sulla schermata Home: in Safari tocca Condividi, poi Aggiungi alla schermata Home, e aprilo da lì.</p>' : haNotifiche() ? '<button class="sec" data-act="notifiche">Attiva notifiche</button>' : '<p class="small muted">Questo browser non le permette.</p>'}</div></div>`;
   },
 
   arbitro() {
@@ -782,7 +833,7 @@ function erroriSquadra() {
 }
 const conSquadra = () => S.utenti.filter(u => S.squadre.some(q => q.id === u.id) || mieiAvatar(u.id).length);
 const avvisoRegole = () => S.regoleVecchie && arbitro() ? '<p class="warn">Su Firebase ci sono ancora le regole vecchie: avatar, aste e vendite non funzionano finché non pubblichi quelle nuove (Firestore, scheda Regole). Poi ricarica la pagina.</p>' : arbitro() && spente().length ? `<p class="warn">Ancora spento: ${spente().join(', ')}. Per attivare tutto pubblica su Firebase le regole nuove (Firestore, scheda Regole), poi ricarica la pagina. Il resto del gioco funziona.</p>` : '';
-const spente = () => [S.proposteOk === false && 'le proposte dei giocatori', S.bestieOk === false && 'la proposta delle bestie', S.eventiOk === false && 'gli eventi a tempo', S.contestaOk === false && 'voto e contestazioni di chi è coinvolto'].filter(Boolean);
+const spente = () => [S.proposteOk === false && 'le proposte dei giocatori', S.bestieOk === false && 'la proposta delle bestie', S.eventiOk === false && 'gli eventi a tempo', S.contestaOk === false && 'voto e contestazioni di chi è coinvolto', S.newsOk === false && 'le news degli arbitri'].filter(Boolean);
 // Cosa manca nel database rispetto agli avatar e alle azioni pronte.
 const VECCHI_PREZZI = { primario: 45, direzione: 40, coord: 28, bedmanager: 30, primarioext: 35, parcheggiatore: 60 };
 function daCaricare() {
@@ -793,7 +844,7 @@ function daCaricare() {
 }
 
 /* ---------------- render e navigazione ---------------- */
-const TABS = ['classifica', 'validare', 'dichiara', 'squadra', 'asta', 'giocatori', 'sfotto', 'regole', 'profilo', 'arbitro'];
+const TABS = ['classifica', 'news', 'validare', 'dichiara', 'squadra', 'asta', 'giocatori', 'sfotto', 'regole', 'profilo', 'arbitro'];
 function render() {
   memo.clear();
   $('lega').textContent = S.lega?.nome || 'FantaHospital';
@@ -805,7 +856,7 @@ function render() {
   if (!S.lega) { $('main').innerHTML = '<p class="muted">Caricamento della lega…</p>'; return; }
   $('gpill').textContent = 'Settimana ' + settimana();
   $('meBox').innerHTML = `${esc(me().nome)} <button data-act="esci">Esci</button>`;
-  $('navArb').hidden = !arbitro();
+  $('navArb').hidden = !arbitro(); $('navNews').hidden = !S.newsOk;
   $('navAsta')?.classList.toggle('live', asteAperte().length > 0);
   const n = daValidare().filter(d => !S.mieiVoti[d.id]).length + daValutare().length + bestieDaValutare().length;
   $('badge').hidden = !n; $('badge').textContent = n;
@@ -815,9 +866,9 @@ function render() {
   for (const a of $('nav').children) a.classList.toggle('on', a.getAttribute('href') === '#' + ui.tab);
   // Non ridisegnare un modulo mentre qualcuno ci sta scrivendo.
   const att = document.activeElement;
-  if (att && $('main').contains(att) && /INPUT|TEXTAREA|SELECT/.test(att.tagName) && ['profilo', 'arbitro', 'squadra', 'dichiara', 'asta', 'validare', 'giocatori'].includes(ui.tab)) return;
+  if (att && $('main').contains(att) && /INPUT|TEXTAREA|SELECT/.test(att.tagName) && ['profilo', 'arbitro', 'squadra', 'dichiara', 'asta', 'validare', 'giocatori', 'news'].includes(ui.tab)) return;
   $('main').innerHTML = VISTE[ui.tab]();
-  for (const k of ['bestia', 'evento']) if ($(k)) for (const [id, v] of Object.entries(ui[k].v)) if ($(id)) $(id).value = v;
+  for (const k of ['bestia', 'evento', 'scriviNews']) if ($(k)) for (const [id, v] of Object.entries(ui[k].v)) if ($(id)) $(id).value = v;
   aggiornaAnteprima();
 }
 function aggiornaAnteprima() {
@@ -829,7 +880,7 @@ function aggiornaAnteprima() {
 addEventListener('hashchange', () => { ui.rosa = null; ui.sNome = ui.sMotto = undefined; render(); scrollTo(0, 0); });
 document.addEventListener('input', e => {
   // Quello che si sta scrivendo resta anche se la pagina si ridisegna.
-  for (const k of ['bestia', 'evento']) if (e.target.id && e.target.closest('#' + k)) ui[k].v[e.target.id] = e.target.value;
+  for (const k of ['bestia', 'evento', 'scriviNews']) if (e.target.id && e.target.closest('#' + k)) ui[k].v[e.target.id] = e.target.value;
   if (e.target.dataset.prop) ui.prop[e.target.dataset.prop] = e.target.value;
   if (e.target.dataset.valuta) (ui.valuta[e.target.dataset.valuta] ||= {})[e.target.dataset.k] = e.target.value;
   if (e.target.id === 'sNome') ui.sNome = e.target.value;
@@ -1002,7 +1053,27 @@ const AZIONI = {
     } catch (e) { errore(e); }
   },
   salvaProfilo: async () => { try { const p = datiProfilo(); if (!p.nome) return toast('Il nome è obbligatorio'); await updateDoc(doc(db, 'utenti', S.user.uid), p); document.activeElement.blur(); toast('Profilo salvato'); } catch (err) { errore(err); } },
-  notifiche: async () => { if (!('Notification' in window)) return toast('Su questo telefono le notifiche del browser non sono disponibili'); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Notifiche attivate' : 'Notifiche non attivate'); render(); },
+  notifiche: async () => {
+    if (!haNotifiche()) return toast('Su questo telefono le notifiche del browser non sono disponibili');
+    const p = await Notification.requestPermission();
+    if (p === 'default') localStorage.setItem('fr_notif', Date.now());
+    toast(p === 'granted' ? 'Notifiche attivate' : 'Notifiche non attivate'); render(); finestre();
+  },
+  nonOra: () => { localStorage.setItem('fr_notif', Date.now()); finestre(); },
+  lette: () => { for (const n of newsDaLeggere()) visti.add('n' + n.id); salvaVisti(); finestre(); },
+  mandaNews: async b => {
+    const titolo = $('nTit').value.trim(), testo = $('nTxt').value.trim();
+    if (!titolo || !testo) return toast('Scrivi titolo e messaggio');
+    b.disabled = true;
+    try {
+      await addDoc(collection(db, 'news'), { titolo, testo, autore: S.user.uid, creato: serverTimestamp() });
+      ui.scriviNews.v = {}; toast('News inviata a tutti'); render();
+    } catch (err) { b.disabled = false; errore(err); }
+  },
+  cancellaNews: async b => {
+    if (!confirm('Cancellare questa news? Sparisce per tutti.')) return;
+    try { await deleteDoc(doc(db, 'news', b.dataset.id)); toast('News cancellata'); } catch (err) { errore(err); }
+  },
   copiaFeed: async () => { const g = settimana(); const txt = `${S.lega.nome}, settimana ${g}\n\n` + titoli(g).map(([t, id, x]) => `${t}: ${U(id)?.nome}. ${x}`).join('\n') + '\n\n' + classifica(g).map((s, i) => `${i + 1}. ${s.nome}: ${fmt(s.sett)} pt (${s.crediti} crediti)`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('Copiato: incollalo nel gruppo'); } catch { toast('Copia non riuscita'); } },
   salvaImp: async () => {
     const n = (id, min) => { const v = parseInt($(id).value, 10); return Math.max(min, Number.isFinite(v) ? v : min); };
@@ -1149,11 +1220,11 @@ document.body.insertAdjacentHTML('beforeend', `<p class="small muted" style="tex
 
 onAuthStateChanged(auth, user => {
   stop.forEach(f => f()); stop = [];
-  Object.assign(S, { user, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false, proposteOk: null, bestie: [], bestieOk: null, eventi: [], eventiOk: null, contestaOk: null });
+  Object.assign(S, { user, lega: null, utenti: [], pers: [], squadre: [], voci: [], dich: [], aste: [], mieiVoti: {}, pronto: false, regoleVecchie: false, proposteOk: null, bestie: [], bestieOk: null, eventi: [], eventiOk: null, contestaOk: null, news: [], newsOk: null });
   if (user) {
     ascolta();
     // Aspetta il primo caricamento dei profili prima di decidere se chiedere di completarlo.
     const unsub = onSnapshot(doc(db, 'utenti', user.uid), () => { S.pronto = !ui.iscrizione; unsub(); aggiorna(); }, () => { S.pronto = true; aggiorna(); });
   }
-  render();
+  render(); finestre();
 });

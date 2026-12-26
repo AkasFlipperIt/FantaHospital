@@ -20,6 +20,7 @@ Per metterla online segui la [guida passo passo](GUIDA-FIREBASE.md).
    - **48 ore** senza esito: scade e non vale.
    - Chi l'ha dichiarata non vota. Chi ne è protagonista può dirsi d'accordo o **contestarla**: con un altro voto contrario l'azione non vale, lui prende 10 punti e chi ha dichiarato ne perde 10. Se l'azione è confermata, li perde lui. Ogni voto è definitivo.
    - L'arbitro può cambiare le soglie e ribaltare un esito.
+   Gli arbitri possono mandare una **news** a tutti: si apre in una finestra, subito o al primo avvio, e resta nella scheda News.
 5. **Graduatoria**: le settimane vanno dal lunedì alla domenica e cambiano da sole. Contano solo le azioni validate.
 
 ## Capacità, deficit e poteri
@@ -65,7 +66,7 @@ Mai pazienti, diagnosi o dati sanitari nelle dichiarazioni e nelle note. Mai err
 
 ## Limiti di questa versione
 
-- Gli avvisi arrivano con l'app aperta, anche in una scheda in secondo piano. Le notifiche a telefono chiuso richiederebbero un server, cioè su Firebase il piano a consumo Blaze.
+- Gli avvisi arrivano con l'app aperta, anche in secondo piano se si attivano le notifiche (richiesta all'avvio; su iPhone serve il gioco sulla schermata Home). `sw.js` serve solo a mostrarle. Le notifiche a telefono chiuso richiederebbero un server, cioè su Firebase il piano a consumo Blaze.
 - Il limite di 2 cambi di rosa al mese non è ancora controllato.
 
 La prima bozza con un server Node è nel ramo `bozza-app`.

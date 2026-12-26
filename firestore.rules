@@ -34,12 +34,13 @@ service cloud.firestore {
     }
 
     // Versione delle regole: l'app prova a leggere questi documenti per sapere quali regole sono pubblicate.
-    // 4 = avatar e asta della settimana, 5 = proposte dei giocatori, 6 = bestie proposte, 7 = eventi a tempo, 8 = voto e contestazione di chi è protagonista.
+    // 4 = avatar e asta della settimana, 5 = proposte dei giocatori, 6 = bestie proposte, 7 = eventi a tempo, 8 = voto e contestazione di chi è protagonista, 9 = news degli arbitri.
     match /regole/4 { allow read: if signed(); }
     match /regole/5 { allow read: if signed(); }
     match /regole/6 { allow read: if signed(); }
     match /regole/7 { allow read: if signed(); }
     match /regole/8 { allow read: if signed(); }
+    match /regole/9 { allow read: if signed(); }
 
     // Impostazioni della lega. Chi la crea per primo diventa arbitro.
     match /config/lega {
@@ -131,6 +132,18 @@ service cloud.firestore {
           && testo(x.testo, 100) && x.testo.size() >= 3
           && x.punti is int && x.punti != 0 && x.punti >= -50 && x.punti <= 50;
       }
+    }
+
+    // News: messaggi degli arbitri a tutti gli iscritti. Non si modificano, si possono solo cancellare.
+    match /news/{id} {
+      allow read: if signed();
+      allow create: if arbitro()
+        && request.resource.data.keys().hasOnly(['titolo', 'testo', 'autore', 'creato'])
+        && testo(request.resource.data.titolo, 80) && request.resource.data.titolo.size() > 0
+        && testo(request.resource.data.testo, 1000) && request.resource.data.testo.size() > 0
+        && request.resource.data.autore == request.auth.uid
+        && request.resource.data.creato == request.time;
+      allow delete: if arbitro();
     }
 
     // Eventi a tempo creati dall'arbitro: da pochi minuti a una settimana.

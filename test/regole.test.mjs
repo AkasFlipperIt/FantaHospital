@@ -277,5 +277,18 @@ await t('la chiude un altro voto', assertSucceeds(vota(D, 'dario', 'k4', -1, 2, 
 await t('senza contestazione basta un rifiuto', assertSucceeds(vota(D, 'dario', 'k5', -1, 2, 1)));
 await t('chi dichiara un\'azione propria non la vota', assertFails((async () => { await setDoc(P(C, 'k6'), dich('carla', 'carla')); await vota(C, 'carla', 'k6', 1); })()));
 
+// News degli arbitri.
+await t('versione 9 leggibile', assertSucceeds(getDoc(doc(B, 'regole/9'))));
+const news = (autore, extra = {}) => ({ titolo: 'Asta stasera', testo: 'Si parte alle 21.', autore, creato: serverTimestamp(), ...extra });
+await t('un giocatore non manda news', assertFails(setDoc(doc(B, 'news/w1'), news('bruno'))));
+await t('un arbitro manda una news', assertSucceeds(setDoc(doc(A, 'news/w1'), news('anna'))));
+for (const [nome, x] of [['firmata da un altro', { autore: 'bruno' }], ['senza titolo', { titolo: '' }], ['senza testo', { testo: '' }], ['troppo lunga', { testo: 'x'.repeat(1001) }], ['con data falsa', { creato: fra(-1000) }]])
+  await t('news ' + nome + ' rifiutata', assertFails(setDoc(doc(A, 'news/wx'), news('anna', x))));
+await t('tutti la leggono', assertSucceeds(getDoc(doc(C, 'news/w1'))));
+await t('chi non è entrato non la legge', assertFails(getDoc(doc(anon, 'news/w1'))));
+await t('una news non si modifica', assertFails(updateDoc(doc(A, 'news/w1'), { testo: 'Altro' })));
+await t('un giocatore non la cancella', assertFails(deleteDoc(doc(B, 'news/w1'))));
+await t('un arbitro la cancella', assertSucceeds(deleteDoc(doc(A, 'news/w1'))));
+
 console.log(`\n${ok} prove superate`);
 await env.cleanup();
